@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="KWIKCRAFT_NEXT_STEP" header="KWIKCRAFT" category="ADDONS">
+        KwikCraft_NextStep()
+    </Binding>
+</Bindings>

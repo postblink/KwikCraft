@@ -1,0 +1,25 @@
+KwikCraft
+Copyright (C) 2026 Lucas Boyles
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It comes with NO WARRANTY. See LICENSE for the full terms.
+
+Third-party material
+--------------------
+
+Umbral Market prices (MarketPreview.lua)
+  The price values are data by Umbral Market, https://umbralmarket.com/forever
+  They are not covered by the license above and keep Umbral Market's own terms:
+  https://umbralmarket.com/forever/developers
+  Keep the visible credit and link wherever the prices appear. Do not sell the
+  data or republish it as your own price feed or API. The addon also works
+  without these estimates.
+
+What's Training? recipe data (RecipeSources.lua)
+  Generated from What's Training? 11.4.8, used under the MIT License.
+  See LICENSE-WhatsTraining.txt and RECIPE-SOURCES.md.
+
+World of Warcraft is a trademark of Blizzard Entertainment, Inc. This is an
+unofficial addon, not affiliated with or endorsed by Blizzard Entertainment.

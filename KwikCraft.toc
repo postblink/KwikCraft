@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: |cFFFFD100Kwik|r|cFFD2B48CCraft|r
+## Notes: What to buy, craft and sell in WoW: Forever. Price estimates: Data by Umbral Market - https://umbralmarket.com/forever
+## Author: Lucas Boyles
+## Version: 1.2.1
+## X-License: GPL-3.0-or-later
+## X-Website: https://github.com/postblink/KwikCraft
+## IconTexture: Interface\AddOns\KwikCraft\Art\KwikCraft.tga
+## SavedVariables: KwikCraftDB
+## SavedVariablesPerCharacter: KwikCraftIdentityDB
+## OptionalDeps: ForeverTaskDirector, Syndicator, Mastercraft
+
+Config.lua
+MarketPreview.lua
+RecipeSources.lua
+Core.lua
+Scanner_Prof.lua
+Scanner_Trainer.lua
+Scanner_AH.lua
+Sales.lua
+Profit.lua
+Evaluator.lua
+Report.lua
+UI_Main.lua

@@ -1,0 +1,576 @@
+KwikCraft guide
+===============
+
+An addon for World of Warcraft: Forever that turns the auction house and your
+professions into a short list of next steps: what to buy, what to craft for a
+skill-up or a profit, and what to post. It has no other addon dependencies.
+Syndicator can show materials in banks, mail and on alts when installed.
+Mastercraft can show a last-seen asking price when installed and scanned.
+No companion app or live network feed is needed. This build includes price
+estimates. Data by Umbral Market - https://umbralmarket.com/forever
+
+
+Install
+-------
+1. Close the game, or be ready to /reload.
+2. Unzip so the folder lands here, with the .toc file directly inside it:
+     World of Warcraft/_forever_/Interface/AddOns/KwikCraft/KwikCraft.toc
+3. Start the game and tick "KwikCraft" in the AddOns list on the
+   character screen.
+
+Updating from ForeverTaskDirector, this addon's old name? KwikCraft replaces
+it:
+1. Install KwikCraft beside the old addon and log in. KwikCraft copies your
+   history, unless it already has history of its own.
+2. Type /reload when it asks.
+3. Disable ForeverTaskDirector for all characters in the AddOns list.
+4. If you like, delete the ForeverTaskDirector folder. You don't need it
+   anymore, and new updates only come to KwikCraft.
+On other characters, KwikCraft may ask you to choose a record the first time.
+A key bound to the old addon has to be bound again.
+
+
+Your first decision: is it worth crafting?
+------------------------------------------
+The character picker opens after your first login. Check the highlighted
+name and realm, then click Continue. If the realm is missing, choose your
+record or create one (see First run below). /kcraft guide reset reopens the
+picker without erasing history. /kcraft guide just shows the Guide.
+
+1. Open a crafting profession and visit the auction house. Faction AH is
+   the default. At a neutral auction house, check Blackwater before scanning.
+2. When there are no fresh prices, click Scan recipes. It checks missing
+   prices for learned recipes and inputs, not the whole watchlist. Continue
+   with Scan Next Batch if prompted. If the guide is hidden or a row is
+   open, look at the top of the ledger. Tools > Scan gaps runs the same
+   check. Open Tools to reach the full target pool instead.
+3. Open Craft and hover over two different rows. Without hovering, the guide
+   explains the first visible row. Hover works even with the Guide hidden.
+   It shows the estimated return on one craft if the primary output sells
+   at the scanned ask, after the cut, less the cost of replacing all direct
+   inputs. Even herbs you gathered have value. This is not cash spent.
+   Look for "Why xN?" at the top of the normal tooltip. The count is crafts,
+   not auction stacks. A verified recipe that makes five items per craft
+   shows 3 crafts / 15 items for x3. The reason can change as prices, gold,
+   listings, finished stock or your own sale results change.
+4. Would you still make the second item? A loss can be a reason to pass,
+   even on a ready craft. Unknown means you need evidence. A positive margin
+   is not a promised sale. The bigger batch number can differ because of
+   input costs and lost deposits. Don't just multiply the example.
+
+Settings
+--------
+Open Settings in the ledger or use /kcraft settings anywhere. Changes save
+immediately. General controls the guide and profession chat notices for this
+character. Turning notices off silences profession sync and trainer summaries,
+not trade alerts or manual commands. Include alts and debug logging apply to
+all characters. Finish scans and trades before changing Include alts.
+
+Before your first scan
+----------------------
+At the AH, hover an unpriced Craft row or use /kcraft price 4254 (Barbaric
+Gloves). Blue estimates are per item, not per stack. In Settings >
+Auction house, Auto uses the region and ruleset when identified. If they are
+unclear, select your actual US or EU ruleset. Off hides estimates. This
+choice is per character. For a neutral visit, check Blackwater separately.
+
+Data by Umbral Market - https://umbralmarket.com/forever
+Estimates average the cheapest 15% of listed units in the bundled snapshot.
+They are not sales, buy limits or current listings. They never rank tasks,
+fill scan gaps, change profit or authorize trades. Fresh scans (including
+no listings) and newer local observations take precedence. No cross-house
+fallback. Estimates expire seven days after the source scan, not after
+installation. Only an updated bundle refreshes them. Scan recipes for
+current prices. Item pages: https://umbralmarket.com/forever/item/4254
+(replace 4254 with the item ID).
+
+Seeing item numbers? KwikCraft asks WoW for material names and updates the
+row when they arrive. No other addon is needed. Hover an unpriced craft to
+see which prices are missing or stale. If a scan finds no usable listing,
+the price stays unknown. For an unverified output count, reopen the crafting
+profession instead. Recipes with variable yields may still lack a margin.
+
+Stop here. No purchase, crafting or posting is needed. Don't use the next-step
+key to browse: it can act. Hide guide restores the usual stats for this
+character. /kcraft guide off does the same. Close Tools or collapse the open
+row to see guidance again; it yields while a transaction is pending.
+
+Reading a craft decision
+------------------------
+The Craft tab gives a reason on the row, even with the Guide hidden. Ready
+means the materials are there, not that crafting will pay. Test small means
+there isn't much recent sales evidence. It does not reduce the batch size.
+
+Craft ahead / Mats ahead compares ONE craft with selling those same bag
+materials. Hover for both estimated proceeds if everything sells at the
+scanned asks. Both sides pay this house's cut, before lost deposits. Each
+material is counted as one lot. This is not a profit figure or a sale.
+Replacement cost, by contrast, is what you would pay to buy the inputs
+again. Crafting can beat selling the inputs but still not cover replacement.
+
+No blue comparison? It requires a direct recipe on this character, a fixed
+yield, all inputs for one craft in bags, compatible bind types and fresh
+auction prices on both sides. A vendor price or preview is not a resale
+ask. Verify that the actual items can be listed. These comparisons never
+change the queue, start a scan, craft, buy or post.
+
+Open a ready Craft row to compare bag crafts. This and Other are two
+separate choices, not a shopping list. Each starts with the same bags and
+stops at the smaller of the planned craft count and what your bags allow.
+The amounts show how much more or less you would get than selling all the
+materials, assuming the outputs and leftovers sell at the scanned asks.
+The gap compares the two choices. Counts are crafts, not output units.
+
+Other is the highest such return among eligible Craft rows sharing an
+input and making a different item. It can be off screen. Limited-use
+recipes are excluded. There's no search for a mix of recipes. Don't add
+the numbers together. A higher return doesn't mean a faster sale. The
+comparison stays out of listing checks and hides when space is tight.
+
+Ask and Break-even are per output item, not per stack. Break-even is the
+lowest whole-copper ask that covers one craft's direct replacement cost
+if every primary output sells at that price, using KwikCraft's rounded
+estimate after this house's cut. It excludes lost deposits and extra outputs.
+It is not a price quote, a batch posting limit or a promise of a sale.
+
+- Pass for profit: the ask doesn't cover materials. A skill point might
+  still be worth the loss. Break-even leaves no room for a lost deposit.
+- Investigate: check the yield and scan missing or stale prices first.
+- Caution: read the reason. A vendor price assumes stock. Too few listed
+  materials can rule out replacing a craft from the AH. Even a large scan
+  total cannot tell you how many are available at the lowest ask.
+- Consider: the margin meets the replacement ROI minimum and your recent
+  mail shows at least 70% sold across at least five sold or expired units
+  in 14 days. Both houses count; this is not a market-wide demand forecast.
+  A losing or flat batch, flagged material spike, or negative seven-day
+  matched profit for this plan here can still trigger Caution.
+
+Hold Ctrl over a Craft row to compare batches. The first figure is gold
+left above your reserve after the current Buy plan. This is a what-if:
+it doesn't reserve gold, change the order or start an auction search.
+
+- The second batch is the first comparable positive alternative in Craft
+  order that shares a direct material and makes a different item. It may
+  be off screen. This isn't a search for the best combination.
+- Margins use each batch's craft count, primary output after the house cut
+  and current replacement prices before deposits. Materials shows only
+  extra gold needed. Both counts each bag unit once. If the scan shows too
+  few units, check supply instead of relying on the minimum price. Even
+  when there are enough listings, the full stack can cost more.
+- Check recent mail (14 days, all houses) and output already on the market
+  before making more. Unresolved posts may have ended; their tracked cost
+  isn't subtracted from your wallet again. Shift shows the detailed receipt.
+- Only direct recipes on this character and visit qualify. Cooldowns,
+  intermediates, missing prices, unverified yields or stock to collect
+  can prevent a comparison. Return to normal hover for the next action.
+
+Hold Shift over a Craft row to replace its tooltip with a receipt. Release
+Shift to compare prices again. No click needed. The receipt uses this
+character, recipe and house, not the 14-day item history above. It counts
+mail read in the past seven days. Partial sales from one listing count as
+one listing; a stack can return more than once. Deposits lost on those
+returns count even if the item hasn't sold. Unresolved posts (up to 33 days
+old) show separately; these may no longer be live. Their cost is excluded.
+
+Ordinary Craft hover also flags when either qualifying stock pool alone covers
+those matched units; Shift opens the details. No cue means the comparison may
+be unavailable or too sparse, not that demand is low. These observations are
+not a forecast and do not change actions.
+
+Shift also compares bags and tracked listings separately with matched units
+sold. Listings include undercuts observed during this visit within five minutes,
+not all your auctions. Duplicate rows or missing quantities suppress that item
+count; missing listing or bag data is not zero. Never add unresolved posts to
+these counts. A stock warning requires five sold units, three listings and
+three distinct mail-read days, no day over half the volume, no unassigned
+mail for that item and no truncated week. This compares units, not profit,
+days of supply or guaranteed demand. It never changes a batch or a buy limit.
+
+This is not total profit or a sell-through rate. Missing or manual sale
+costs, an incomplete week or unassigned mail for this item can hide the net.
+Unassigned mail can include either house. See Matched profit below for how
+to track costs and what can break a match.
+
+These labels explain one craft. They don't change ranking, spending limits,
+post prices or what the buttons and keybinding do.
+
+Quick check (no purchase required)
+----------------------------------
+Scan the same commodity in Faction and Blackwater, then reopen Faction and
+check that it still shows its own fresh scan and the correct market label.
+In Craft, check that a priced card shows its per-craft margin and soulbound
+outputs stay out. Inspect a commodity reagent and request the server quote.
+Check that the quote shows the quantity and exact total, and note whether it
+updates the projected batch margin. Stop at the red Buy button; no gold needs to move.
+
+
+First run (needed once per character)
+------------------------------------
+The picker shows KwikCraft records, not the game's character login screen.
+Compare the full names and recipe counts. Later keeps the active record;
+if KwikCraft cannot identify you, it stays paused. Open the auction house
+or use /kcraft guide reset to choose again. Confirming the active record turns
+on the Guide and remembers the binding. Use record and Create record apply after
+/reload. Until then an active session still uses the old record. Undo switch
+keeps that binding; it never deletes a newly created record.
+
+Chat fallback while paused: /kcraft identity lists records. Use /kcraft identity <number>
+for THIS character and /reload. Choose carefully: this reuses the exact old
+record, including any tracked mail and stock, without moving or merging data.
+For a genuinely new character use /kcraft identity new instead, then /reload.
+If you selected the wrong record, /kcraft identity change and /reload to choose
+again. Back up the addon's account and per-character SavedVariables before
+testing; selection and persistence have not yet been verified in Forever.
+
+1. Open each of your profession windows once. That is how the addon learns
+   your recipes and skill levels. Open them again after you level a lot or
+   learn new recipes; it keeps up on its own after that.
+2. Check the house in the ledger before scanning or trading. WoW does not
+   tell KwikCraft which house you opened. Faction AH (5% cut estimate) is
+   the default. Check Blackwater for neutral auctions (15% cut estimate).
+   The choice locks after a scan, listing inspection or trade. Close and
+   reopen to change it. This does not move earlier scans between houses.
+   Settings > Auction house sets the default for this character's next visit:
+   Faction AH, Blackwater or Ask each visit. Ask waits for your choice.
+3. For a full scan, open Tools and press "Scan Target Pool". Keep pressing
+   until the scan is done. When prompted, click "Load More Results" for a
+   partial reply or "Retry Unverified Batch" for an unverified reply. If it
+   cannot be verified, /kcraft skipscan skips that batch without claiming its items
+   are absent. Closing the auction house cancels the pending scan. Browse events
+   have no request ID; even a matching batch is only a correlation heuristic.
+   Prices and history are kept between sessions by character record and house.
+   Old prices from before market tracking are preserved but unused; do a new
+   scan at each house. Unscoped Auctionator prices and alt listings do not
+   influence market recommendations. Only listings linked to a creation ID
+   in this market count toward listing limits. Listings observed in another
+   interface are read-only: manage those in your usual auction window.
+   For a shorter update, press Tools > Scan gaps. It looks only for missing or stale
+   prices for learned recipes and their inputs at this house. Continue with
+   the normal scan button. No gaps means no scan. Use the full pool to refresh
+   all prices or include unrelated watchlist and resale items.
+
+Hover a card or use /kcraft price <item ID> for a Mastercraft price reference.
+This reads Mastercraft's own price book for your server and faction without
+copying its records. Mastercraft does not record whether a price came from
+Faction or Blackwater. KwikCraft labels the reference "house unknown" and
+does not use it to rank cards, estimate margins, or authorize trades.
+
+
+Reading the panel
+-----------------
+- The header shows spendable gold, tracked deliveries and cooldown plans.
+  Peak batch est. is the highest single known planned batch net, not the
+  sum or a recommendation. Two plans can need the same stack of materials.
+  Click Deliveries or Cooldowns to
+  review them. Tools holds Scan gaps, Refresh, Blockers and Alts.
+  Learn sits next to Craft; it opens a separate list, not a trade.
+- Select a row to expand it in place. The large number is the estimated net
+  for the planned batch. The smaller /craft figure in Craft is the sorting
+  estimate for the primary output. The detail shows sale value after the AH
+  cut, planned inputs, ROI and the plan's estimated net per cast. These can
+  differ from the sort estimate due to confirmed costs and deposit loss.
+  Individual plans may compete for materials, gold or a cooldown. These are
+  estimates at asking prices, not realized earnings.
+- Bags / Required compares the actual inventory to the entire batch. Mail,
+  bank, vendor and intermediate stock have separate instructions. For long
+  recipes, use the page button beside Ingredient to see every component.
+  Scroll the queue with the wheel or slider; the detail stays with its task.
+
+Testing profession progression
+------------------------------
+- Click the "Craft" tab on the panel. Economic cards require prices and a
+  verified fixed output yield; soulbound (bind-on-pickup) crafts are excluded
+  because they cannot be posted on the auction house. Craft cards sort by estimated primary-output
+  margin per craft, highest first; unknown values follow known losses. This
+  view compares the direct replacement cost of every material, including
+  materials already in bags. It excludes deposits and extra outputs and does
+  not guarantee a sale. Hover for scan age and source. If an ingredient has a
+  configured vendor price, a stale AH entry is ignored and the independent
+  vendor baseline may be used; vendor access and stock are not verified.
+  This affects display estimates only, not purchase authorization. This
+  display order does not change the purse plan, economic buy limits, or the
+  All tab's order.
+  When an economic card cannot be offered, a recipe with materials in your
+  current character's bags can instead show a one-craft owned-materials plan,
+  even without prices. Press Tools > Refresh to rebuild plans without an AH scan.
+- Repeatable Alchemy consumables and Cooking recipes below 5g of inputs per
+  craft can qualify at 1g estimated profit for the whole feasible batch after
+  estimated lost deposits, still requiring 18% ROI, or 10% when recent sales
+  are strong. The starting batches are five casts for Alchemy and three for
+  Cooking. Finished stock in bags and known listings reduce the restock;
+  listings seen undercut do not, wherever you posted them. Other profit crafts keep the 1g50s
+  per-craft minimum. The skill-up rule is separate.
+- Cooldowns (/kcraft cd) compares one use at a time: materials, cost of inputs
+  missing from bags and estimated margin before deposits. Reopen the relevant
+  profession for current timers. Alternatives can share a cooldown; the list
+  is not a promise you can craft them all. Unknown prices stay unknown.
+- MATS means you have some or all of the ingredients in your bags. It does not
+  guarantee a profit. These plans show missing materials, estimated extra cash
+  needed and the estimated replacement value of all materials. Unknown prices
+  remain unknown; hover for the source and age of the prices. A missing
+  material with a fresh scan can be inspected and quoted; without one, search
+  and buy manually. Post the output manually. Craft requires all materials in bags.
+  Economic cards with some materials in bags show a separate one-craft estimate
+  and bag counts in their tooltip; the card's normal batch may be larger.
+- Click Tools > Blockers (or type /kcraft why) for recipe-evaluation blocker counts and the
+  number of tasks shown in the current tab. It counts only synced recipes and
+  the first economic blocker, not unknown recipes or every possible blocker.
+  The empty Craft tab uses those results to suggest a next step. When a price
+  blocks a recipe, it can name one missing reagent or output from this market.
+- Craft and Sell cards show the output item's sold and expired units from
+  your observed auction mail across both houses. "Sale seen" is when KwikCraft
+  read the latest notice, not when the auction sold. No notices doesn't mean
+  no demand. The footer shows lifetime totals. With at least five sold or
+  expired units observed in the last 14 days, that window takes precedence
+  for sell-through. If the last three days differ by at least 20 percentage
+  points and cover five or more units across two mail days, the card uses
+  that shorter window instead. Cancellations do not count. Strong sales can raise
+  the restock to 20 casts, never past what you recently sold unless that is
+  below the starting batch; frequent expirations can
+  reduce it to one. Older undated totals cannot increase the batch size.
+- Hover an economic card for "Why this card", the relevant local asking-price
+  evidence, and any personal sold/expired counts and expected deposit loss.
+  Personal auction mail combines houses; it is not a demand estimate. Missing
+  evidence is not a measured zero. The explanation does not change ranking.
+- Selecting a row can check live availability but never spends gold.
+  Click the selected row to fold it when no purchase is pending. Inspect
+  checks the next material; Get Quote asks for an exact commodity total.
+  Only the red Buy button accepts a quote or buys a single listing. Check
+  the ingredient, quantity and total. A changed listing needs fresh review.
+  The reserve is 3g. Wait for each response; a later click retries an unanswered
+  inspection. After a confirmed purchase, Inspect can check a different
+  missing material before you collect the first. Each purchase is separate.
+  The first confirmed material purchase reserves the available inputs for
+  that recipe's batch. FOR CARD shows bags available to this card, not
+  your whole inventory. Other recipes cannot reuse the same stack. Inspect
+  checks the remaining shortage after available bags, bank and this card's
+  incoming units. A partial delivery doesn't block buying the difference.
+  Older reminders without a recipe still block that item until reviewed.
+  Scanning and purchases cannot run at the same time.
+- A vendor-priced reagent still counts toward the recipe cost and must be
+  picked up before crafting. The card shows the missing item and quantity;
+  hover to see all vendor lines. Buy them manually. A lower fresh price at
+  the selected auction house uses the normal inspect and purchase flow.
+- For a selected commodity reagent, "Indicative" totals the current shortage
+  across available price tiers under the cap. "Server quote" uses the actual
+  quoted total instead. A partial quote is labelled and does not price the
+  whole batch. For economic plans, the projection includes confirmed costs
+  for this recipe at this house, the current line and remaining inputs at
+  plan prices. KwikCraft rechecks the whole batch at quote and confirmation,
+  and before an item buyout. An incomplete inspection leaves cost unknown.
+  Missing or expired quotes cannot confirm. Projections are not realized sales.
+- Resale cards cap spending at 50g for a snipe or 20g for a vendor flip.
+  Snipes use the lower of two medians: historical asks and the last three
+  prior asks within seven days. A continued slide pauses new snipes, even at
+  confirmation. A settled lower price can support a new bargain. Reagent
+  spike warnings also check the lower recent median after a large drop.
+  Vendor flips start with one unit's spread;
+  inspection or a quote can show a total for the eligible quantity instead.
+- If a submitted purchase's outcome is unknown, the addon blocks further buys.
+  Check mail, bags, auctions and gold; /kcraft reconcile explains how to explicitly
+  acknowledge the uncertainty. No success or ledger amount is inferred. Saved
+  Variables persist on normal logout/reload; crash persistence is not guaranteed.
+- Collect purchased ingredients through the normal inbox. KwikCraft reads
+  complete inbox updates and clears a previously seen delivery when its
+  attachments are gone. Mail never counts as craft-ready stock. Known bank
+  stock is a retrieval step; move it into your bags before crafting.
+  A delivery never seen by KwikCraft is not cleared based on absence alone.
+  Shared pickups go to the oldest reservation first, not the first visible row.
+- Stale reminder? Check mail, bags and bank, then close the mailbox. Click
+  Deliveries (or Settings > General > Deliveries). Choose Review...
+  on the matching row, then Clear tracking. This can allow another purchase.
+  Check Mail on a resale means the lot isn't in bags, not proof of delivery.
+  Clearing stops resale tracking for that lot until a new scan can suggest
+  another buy. Release... frees reserved stock if you abandoned a craft.
+  Neither button moves items, spends gold or deletes transaction history.
+  /kcraft deliveries review opens the same panel away from the auction house.
+  /kcraft deliveries prints material reminders. /kcraft mailchecked <item ID>
+  requires a matching bag increase; /kcraft mailreviewed <item ID> overrides
+  that check. Both commands acknowledge ALL cards for that item and buyer.
+- Press "Craft" on the card with the profession window open.
+- Learn or /kcraft learn opens recipe pickups. Filter to positive margins or
+  trainer recipes, then page or scroll. Refresh rereads your records; it
+  never starts a scan. Hover a row for training costs, pickup locations and
+  the teaching item to search for, when known. KwikCraft records the trainer
+  and zone when you visit. With What's Training? and its Recipe Sources pack
+  enabled, tips can also show example vendors, trainers, quest starts, drops
+  and map coordinates. These are references, not guaranteed spawns or stock.
+  Without that pack, source types and your observations still work.
+- The panel and /kcraft suggest (the chat version) list recipe candidates
+  at your recorded profession ranks. Current eligibility is unknown. It ranks
+  priced estimates by margin per craft, with the
+  one-time training fee shown separately. Missing or conflicting recipe data,
+  yield or current prices leave value unknown; those recipes follow ranked
+  estimates in a skill-up/rank fallback order. [Train: observed] means the
+  recipe appeared at a trainer; current availability is not verified. The
+  What's Training? reference catalog adds trainer, vendor, quest and drop
+  sources and recipe-item IDs; these are not proof you can learn or buy them.
+  An AH label shows only a recent positive scan for that exact recipe item, with
+  its age and price. Unknown or stale results remain unknown. Scan Target Pool
+  includes recipe items; run /kcraft suggest 2 (or another page) for more results.
+  Some uncached spell names initially show IDs; run Learn again after loading.
+  The catalog currently supports English profession names in Forever 1.60.1.
+  Hover the button for help.
+- Optional: bind a key under Key Bindings > AddOns > KwikCraft. The
+  key or /kcraft next works on the expanded row, otherwise the top visible row.
+  At the AH it can scan, inspect, request a quote, craft, post or cancel a
+  listing. It stops before a purchase: use the red Buy button. It also
+  collects auction mail at a mailbox and sells held vendor stock at a vendor.
+
+
+Settings > Performance or /kcraft performance
+------------------------------------------
+Click Performance again to refresh. Matched net includes only sales with
+costs (including manual entries), less all matched lost deposits. With no
+costed sales, check deposits separately. Coverage counts sold units with a
+basis out of matched sales, not out of all mail. Unmatched mail may include
+returns. Open units are all unresolved tracked posts, not just this week.
+
+This character, both houses, past seven days by when you read the mail. Tracking
+starts with new activity; old totals cannot reconstruct an item's cost.
+
+1. Use KwikCraft, Auctionator or Blizzard's own window. No Auctionator install
+   is required. Select the correct house before trading, especially if using
+   Ask each visit. Collect purchases normally. KwikCraft can observe:
+   - Commodity purchases with one exact price quote, matching confirmation
+     and success. Item buyouts need an exact cached auction, quantity, buyout
+     and matching completion. Variant gear and incomplete item keys are
+     excluded. Bids and clicks alone never prove a purchase.
+   - Fixed-yield crafts with a learned, scanned recipe. All direct inputs
+     must leave the bags and the exact output must appear. Scan professions
+     first. Substitutions, work orders and uncertain yields can leave gaps.
+   - Commodity stacks and single-item listings with a server creation ID
+     and matching bag change or owned auction. Use separate posts for items
+     creating multiple auction IDs. A cancel request alone is not a return.
+   Other windows cannot confirm a KwikCraft order or grant it a buying limit.
+   If observations overlap, time out or disagree, check mail and your bags.
+   Do not repeat a purchase just because KwikCraft did not see it.
+2. Close the vendor window after buying supplies. KwikCraft can infer costs for
+   recognized reagents when the merchant's gold-only bundle prices, bag gains
+   and total gold spent agree. Buy separately from repairs and junk sales.
+   For untracked materials, optionally enter the missing cost BEFORE crafting:
+   /kcraft cost <item ID> <untracked bag count> <total copper>. Use the whole bag
+   count if none are tracked, or only the remainder of a mixed stack.
+   Example: /kcraft cost 8925 5 2500 means five units cost 2500 copper in total,
+   NOT per unit. Use 0 only for known zero cash cost, e.g. self-gathered stock.
+   This changes reporting only, never buy limits. It cannot erase a receipt.
+3. Post with your usual interface and open the mailbox when mail arrives.
+   /kcraft profit shows the summary; /kcraft profit <item ID or link> narrows it down.
+   The time from posting to reading mail includes mail delay and time away;
+   it is NOT the time to sell. /kcraft ledger still shows pooled cash flow.
+
+Matched profit = invoiced sales minus house cuts, the share of input costs
+sold, and matched expired/cancelled deposits. Returned deposits are not revenue.
+Open posts await mail; they are not evidence that a listing is still active.
+Known costs in bags or transit are not charged as losses. Partial sales retain
+the remaining cost. A uniquely returned lot can rejoin stock when its mail
+vanishes and the exact bag gain appears in one complete mailbox visit.
+
+Known copper survives mixed stacks. The remainder stays unpriced, not free.
+Splitting a mixed stack carries a proportional share of that copper, with
+rounding left on the remainder. A partial amount isn't proof of profit on a
+particular unit. /kcraft profit reports paid portions of excluded sales separately.
+An unexplained removal (trade, bank, etc.) breaks the link to specific units.
+No cost automatically follows a transfer between characters.
+
+Invoices have no auction ID. KwikCraft infers a unique match from this seller's
+posts, item name, units, price, time window and deposit evidence; a manual
+listing with identical terms can still be indistinguishable. Avoid overlapping
+identical listings. Ambiguous mail and unknown costs are excluded, not priced
+at zero. Incomplete inboxes, unseen transactions and ambiguous movements
+can lose attribution. Vendor sales are not included. Estimates for uncosted
+crafts keep paid portions and use replacement prices for missing units when
+available. The comparison to selling the raw materials uses
+fresh asks and the estimated cut at craft time; neither is realized income.
+
+Ranking only: for this character, house and recipe, at least five costed units
+sold from three distinct posts over a day or more of mail observations in the
+week can give a profitable craft +5% rank or a losing craft -10%. Verified
+outside activity can contribute, but manual or estimated costs cannot. Hover
+for the listing count and number of units involving another interface.
+No bid limit, quote or click permission changes. The latest 2048 outcomes are
+retained at most; an incomplete week is flagged and cannot adjust ranking.
+
+Settings > Scorecard or /kcraft scorecard
+--------------------------------------
+Did the advice hold up? When you craft a MARGIN card or buy a snipe through
+KwikCraft, it saves that card's expected sale price, net and sell-through. The
+Scorecard compares those with what your auction mail reports over seven days,
+both houses, and names the items that missed by the most.
+
+- Sale price needs no cost. Net counts only units with a known cost, less lost
+  deposits. Sell-through compares sold units with sold plus expired; cancelling
+  a listing is your choice and does not count against it.
+- A verdict needs ten settled units from at least three listings. Fewer than
+  that says "Too early to judge". Within 10% of the plan is "Close to plan".
+- The snapshot uses the batch margin at the click, including updated paid
+  receipts. A rescan cannot rewrite it. Outside crafts without a KwikCraft
+  forecast can teach ranking but aren't scored as predictions. Materials
+  checks, skill-ups, vendor flips and older lots without a plan aren't scored.
+
+Resale stock worth less than you paid
+-------------------------------------
+Open a held resale card while the market is below its target. It shows what
+selling today would return, then offers three prices: Hold keeps the usual
+price, Even asks about what you paid, and Sell undercuts today's lowest ask.
+Choosing one only sets the price; Post is still a separate click. A later drop
+never lowers a price you accepted. Buying more of the item clears the choice.
+Results assume the whole lot sells and leave out a lost deposit.
+
+Useful commands
+---------------
+  /kcraft           status
+  /kcraft guide     show the character guide; /kcraft guide off hides it
+  /kcraft guide reset   choose a character record and restart the guide
+  /kcraft settings  General, Auction house, Performance and Scorecard (also /kcraft config)
+  /kcraft learn     browse recipes and hover for pickup tips
+  /kcraft market     show the current market; accepts faction or blackwater during an AH visit
+  /kcraft identity  show or select the current character record
+  /kcraft suggest   recipe candidates; use /kcraft suggest 2 for the next page
+  /kcraft skipscan  skip an unverified scan batch without marking items absent
+  /kcraft reconcile show an uncertain purchase and its acknowledgement instructions
+  /kcraft mailchecked <item ID>  acknowledge a purchased material after collection
+  /kcraft mailreviewed <item ID> explicitly clear a manually checked mail reminder
+  /kcraft deliveries review  open the per-card delivery and reservation panel
+  /kcraft deliveries  review this character's tracked materials and bag counts
+  /kcraft cd        compare cooldowns and estimated returns for one cast
+  /kcraft sales     personal auction mail totals across houses
+  /kcraft price <item ID>  local trend, preview and optional Mastercraft reference
+  /kcraft ledger    pooled purchase, listing and sale cash flow
+  /kcraft performance  matched profit and cost coverage, past seven days
+  /kcraft scorecard    how saved plans compared with actual sales
+  /kcraft report       a bug report to copy, without character names
+  /kcraft trace        status; add on, off, show or clear
+  /kcraft replay       copy the local recorder for offline review; no game actions
+  /kcraft profit [item]  matched results and outstanding costs for this character
+  /kcraft cost <item ID> <untracked count> <total copper>  declare a missing cost
+  /kcraft alts      plan with recipes from your other characters too
+  /kcraft debug     verbose logging in chat (turn on before reproducing a bug)
+  /kcraft clear     forget prices for the selected house and character (recipes and other markets kept)
+  /kcraft reset     wipe everything the addon has saved
+
+
+Reporting problems
+------------------
+- Turn on Lua error display: /console scriptErrors 1
+- For a bug, type /kcraft report (or Settings > General > Bug report), press Ctrl+C
+  and send the text with what you clicked, what you expected and a screenshot.
+  It has versions, settings, open cards and recent errors. Character names, gold
+  totals and your ledger are left out. An error from a click may only show on
+  screen, so include that message too.
+- For an accounting issue, type /kcraft trace on BEFORE reproducing it. Use your
+  usual interface, then /kcraft trace off and /kcraft replay. Press Ctrl+C. Review
+  the KC1 text before sharing privately. No automatic uploads. It includes
+  item IDs, quantities, copper amounts, relative times, house and local event
+  references, not character names, auction IDs, mail text or wallet balances.
+- Recording is per character, off by default, and retains the last 192 events
+  across reloads. /kcraft trace clear stops it and erases the trace, not your
+  ledger. A normal /kcraft report has counts and missing-evidence reasons but
+  does not include the trace. Never post SavedVariables in public.
+
+
+License
+-------
+KwikCraft is free software under GPL-3.0-or-later. See LICENSE.
+Umbral Market's prices and the What's Training? recipe data keep their own
+terms; see NOTICE.

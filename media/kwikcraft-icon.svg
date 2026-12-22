@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>KwikCraft</title>
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="noise"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.30  0 0 0 0 0.34  0 0 0 0 0.40  0 0 0 0.22 0"/>
+    </filter>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="70%">
+      <stop offset="0%" stop-color="#1E2230"/><stop offset="100%" stop-color="#12141A"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#vignette)"/>
+  <rect width="1024" height="1024" filter="url(#grain)"/>
+  <defs><clipPath id="flask"><path d="M432,250 L592,250 L592,404 C716,446 800,548 800,662 C800,806 676,900 512,900 C348,900 224,806 224,662 C224,548 308,446 432,404 Z"/></clipPath></defs>
+  <path d="M432,250 L592,250 L592,404 C716,446 800,548 800,662 C800,806 676,900 512,900 C348,900 224,806 224,662 C224,548 308,446 432,404 Z" fill="#F3E9D2"/>
+  <g clip-path="url(#flask)">
+    <rect x="512" y="230" width="300" height="690" fill="#D2BE94"/>
+    <path d="M200,592 Q356,544 512,592 T824,592 V920 H200 Z" fill="#3FA98A"/>
+    <path d="M512,592 Q668,640 824,592 V920 H512 Z" fill="#2B7F69"/>
+    <path d="M200,592 Q356,544 512,592 T824,592" fill="none" stroke="#171719" stroke-width="14"/>
+  </g>
+  <path d="M432,250 L592,250 L592,404 C716,446 800,548 800,662 C800,806 676,900 512,900 C348,900 224,806 224,662 C224,548 308,446 432,404 Z" fill="none" stroke="#171719" stroke-width="24" stroke-linejoin="round"/>
+  <path d="M296,640 C300,576 344,520 404,490" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="20" stroke-linecap="round"/>
+  <rect x="396" y="206" width="232" height="66" rx="16" fill="#F7C84F"/>
+  <path d="M512,206 H612 a16,16 0 0 1 16,16 V256 a16,16 0 0 1 -16,16 H512 Z" fill="#D99A32"/>
+  <rect x="396" y="206" width="232" height="66" rx="16" fill="none" stroke="#171719" stroke-width="22"/>
+  <path d="M452,206 L464,124 H560 L572,206 Z" fill="#A9744A" stroke="#171719" stroke-width="22" stroke-linejoin="round"/>
+  <circle cx="512" cy="708" r="128" fill="#F7C84F"/>
+  <path d="M512,580 a128,128 0 0 1 0,256 Z" fill="#D99A32"/>
+  <circle cx="512" cy="708" r="128" fill="none" stroke="#171719" stroke-width="20"/>
+  <circle cx="512" cy="708" r="94" fill="none" stroke="#171719" stroke-opacity="0.45" stroke-width="8"/>
+  <path d="M512,636 L536,684 L584,708 L536,732 L512,780 L488,732 L440,708 L488,684 Z" fill="#F3E9D2" stroke="#171719" stroke-width="10" stroke-linejoin="round"/>
+</svg>
