@@ -7199,6 +7199,62 @@ do
                 and KwikCraftDB.ledger.spent == spent, "cleared holding does not reappear as Buy on the same scan")
             price(item, 5000)
             check(addon:FindSnipes()[1], "a new scan may show a new resale opportunity")
+            do -- reset mailbox: settings button, command and the missed pickup behind it
+                reset()
+                local batch = assert(brew(output, "Release"))
+                addon:CreditPurchase(batch, first, 5, 100000, 0)
+                addon:AddResaleHolding(item, 5, 25000, 10000, "Stuck recipe")
+                KwikCraftDB.pendingOwnedMail.other = { [999991] = { qty = 55 } }
+                local _, open = addon:DeliveryRows(true)
+                local paid = KwikCraftDB.ledger.spent
+                addon:ShowLedgerConfig("general")
+                local cfg = addon.configPanel
+                press(cfg.resetMail)
+                check(open == 2 and addon:GetResaleHoldings()[item] and cfg.resetMail:GetText() == "Confirm reset"
+                    and cfg.status:GetText():find("Drop 2 waiting items", 1, true),
+                    "reset asks before dropping anything")
+                addon:ShowLedgerConfig("general")
+                check(cfg.resetMail:GetText() == "Reset mailbox" and cfg.resetArmed == nil,
+                    "reopening settings disarms it")
+                press(cfg.resetMail)
+                addon.mailOpen = true
+                press(cfg.resetMail)
+                addon.mailOpen = nil
+                check(addon:GetResaleHoldings()[item] and cfg.status:GetText():find("Close the mailbox", 1, true),
+                    "no reset while the mailbox is open")
+                press(cfg.resetMail); press(cfg.resetMail)
+                _, open = addon:DeliveryRows(true)
+                check(open == 0 and not addon:GetResaleHoldings()[item] and not KwikCraftDB.pendingOwnedMail[ME]
+                    and KwikCraftDB.pendingOwnedMail.other[999991] and KwikCraftDB.ledger.spent == paid
+                    and cfg.status:GetText():find("2 dropped", 1, true), "confirmed reset drops only this buyer's mail")
+                KwikCraftDB.chars[ME].materialOrders = { [first] = { { key = "lost", held = 0, incoming = 4 },
+                    { key = "kept", held = 2, incoming = 0 } } }
+                KwikCraftDB.pendingOwnedMail[ME] = { [first] = { qty = 4, scoped = true, stockBefore = 0 } }
+                addon:HandleSlashCommand("resetmail")
+                check(KwikCraftDB.pendingOwnedMail[ME], "the command alone only explains")
+                addon:HandleSlashCommand("resetmail confirm")
+                local queue = KwikCraftDB.chars[ME].materialOrders[first]
+                check(not KwikCraftDB.pendingOwnedMail[ME] and #queue == 1
+                    and queue[1].key == "kept" and queue[1].held == 2,
+                    "reset keeps reserved bag stock")
+                KwikCraftDB.pendingOwnedMail[ME] = { [first] = { qty = 4, scoped = true, stockBefore = 0 } }
+                local _, listed = addon:DeliveryRows(true)
+                addon:ResetMailbox()
+                check(listed == 0 and not KwikCraftDB.pendingOwnedMail[ME],
+                    "tracking missing from the list is dropped too")
+                cfg:Hide()
+
+                local bags = 0
+                addon.GetBagItemCount = function(_, id) return id == item and bags or 0 end
+                addon:AddResaleHolding(item, 5, 25000, 10000, "Stuck recipe")
+                bags = 2; fire("BAG_UPDATE")
+                check(not addon:GetResaleHoldings()[item].seenInBags, "part of a lot is not the whole delivery")
+                bags = 5; fire("BAG_UPDATE")
+                bags = 0; fire("BAG_UPDATE")
+                addon:SyncResaleHoldings()
+                check(not addon:GetResaleHoldings()[item],
+                    "stock collected and listed elsewhere between scans clears itself")
+            end
             reset()
             local batch = assert(brew(output, "Release"))
             addon:CreditPurchase(batch, first, 5, 100000, 0)

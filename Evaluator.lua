@@ -285,13 +285,49 @@ function addon:DeliveryRows(countOnly)
     return list, count
 end
 
-function addon:ResolveDelivery(entry)
+local function DeliveryBlocked(self)
     if KwikCraftDB.uncertainPurchase then return "Review the unresolved purchase first: /kcraft reconcile" end
     if not self.identityReady or self:HasPendingTransaction()
         or self.currentState == self.STATES.SCANNING_BATCH or self.mailOpen
         or (self.activeInspectTask and self.activeInspectTask.isVerifying) then
         return "Close the mailbox and finish any auction operation first."
     end
+end
+
+-- Forget everything this character is still waiting to collect. Reserved bag stock, sales and
+-- spending history stay, and the real mailbox is never touched. Returns how many were dropped,
+-- or nil and the reason nothing was.
+function addon:ResetMailbox()
+    local blocked = DeliveryBlocked(self)
+    if blocked then return nil, blocked end
+    local _, total = self:DeliveryRows(true)
+    for _ = 1, total do
+        local entry = self:DeliveryRows()[1]
+        if not entry or entry.kind == "release" then break end
+        self:ResolveDelivery(entry)
+    end
+    -- Tracking that lost its other half is on no list but still holds up a buy.
+    local buyer = self:GetCharKey()
+    if KwikCraftDB.pendingOwnedMail then KwikCraftDB.pendingOwnedMail[buyer] = nil end
+    local lost = {}
+    for id, queue in pairs(Orders() or {}) do
+        for _, row in ipairs(queue) do
+            if row.incoming > 0 then tinsert(lost, { id, row }) end
+        end
+    end
+    for _, order in ipairs(lost) do
+        order[2].incoming = 0
+        ReleaseMaterials(order[1], order[2].key, 0, self:GetMarketKind())
+    end
+    for _, task in ipairs(self.activeTasks or {}) do self:SyncTaskShoppingStep(task) end
+    self:FireCallback("TASKS_UPDATED", self.activeTasks)
+    local _, left = self:DeliveryRows(true)
+    return total - left
+end
+
+function addon:ResolveDelivery(entry)
+    local blocked = DeliveryBlocked(self)
+    if blocked then return blocked end
     local match
     for _, now in ipairs(self:DeliveryRows()) do
         if now.buyer == entry.buyer and now.record == entry.record and now.id == entry.id and now.kind == entry.kind

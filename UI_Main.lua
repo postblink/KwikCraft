@@ -2626,7 +2626,7 @@ function addon:ShowLedgerConfig(tab, feedback)
     if self.deliveryPanel then self.deliveryPanel:Hide() end
     local f = self.configPanel
     if not f then
-        f = LedgerDialog("KwikCraftConfig", 420, 492, "KwikCraft settings")
+        f = LedgerDialog("KwikCraftConfig", 420, 530, "KwikCraft settings")
         self.configPanel = f
         f.character = Lane(f, 18, 18, 39, 20, 13)
         local function page(key, label, x)
@@ -2723,8 +2723,26 @@ function addon:ShowLedgerConfig(tab, feedback)
         f.deliveries:SetScript("OnClick", function() addon:ShowDeliveries() end)
         f.pickups:SetPoint("TOPLEFT", general, "TOPLEFT", 18, -351)
         f.pickups:SetScript("OnClick", function() addon:ShowRecipePickups() end)
-        Divider(f, 18, 18, 439)
-        f.status = TextLane(f, "GameFontHighlight", 18, 18, 450, 37, 2)
+        f.resetMail = CreateFlatButton(general, nil, 124, 31, "Reset mailbox")
+        f.resetMail:SetPoint("TOPLEFT", general, "TOPLEFT", 18, -389)
+        f.resetMail.tooltipText = "Drop items stuck as waiting in mail. Your real mailbox isn't touched."
+        f.resetMail:SetScript("OnClick", function()
+            if not addon.identityReady then return end
+            local _, waiting = addon:DeliveryRows(true)
+            -- A purchase made since the first click asks again.
+            if f.resetArmed == waiting then
+                local dropped, reason = addon:ResetMailbox()
+                addon:ShowLedgerConfig("general", reason
+                    or string.format("Mailbox reset: %d dropped. Sales history kept.", dropped))
+                return
+            end
+            addon:ShowLedgerConfig("general", string.format("Drop %d waiting item%s? Collect any real mail first. "
+                .. "Sales history stays.", waiting, waiting == 1 and "" or "s"))
+            f.resetArmed = waiting
+            f.resetMail:SetText("Confirm reset")
+        end)
+        Divider(f, 18, 18, 477)
+        f.status = TextLane(f, "GameFontHighlight", 18, 18, 488, 37, 2)
         Lane(market, 18, 18, 70, 19, 13):SetText("Starting house   /   Next visit")
         f.options = {}
         local function option(kind, label, x)
@@ -2825,6 +2843,8 @@ function addon:ShowLedgerConfig(tab, feedback)
             or "A plan is saved when you craft or buy through KwikCraft. A verdict needs 10 units over 3 listings."
     end
     local record = KwikCraftDB.chars[self:GetCharKey()]
+    f.resetArmed = nil
+    f.resetMail:SetText("Reset mailbox")
     local function paint(b, on)
         b:SetText(on and "On" or "Off")
         SetFlatStyle(b, on and "selected" or "normal")
@@ -3227,6 +3247,7 @@ function addon:RefreshRecommendations()
         end
     end
     self.activeInspectTask, self.activeInspectItemID = nil, nil
+    if self.auctionVisit then self:SyncResaleHoldings() end
     self:EvaluateTasks()
     return true
 end

@@ -383,6 +383,10 @@ Testing profession progression
   Clearing stops resale tracking for that lot until a new scan can suggest
   another buy. Release... frees reserved stock if you abandoned a craft.
   Neither button moves items, spends gold or deletes transaction history.
+- Several stuck at once? Settings > General > Reset mailbox drops everything
+  this character is still waiting for. Click it twice to confirm. Collect real
+  mail first: KwikCraft stops tracking it, but it stays in your mailbox.
+  Reserved bag stock and sales history are kept.
   /kcraft deliveries review opens the same panel away from the auction house.
   /kcraft deliveries prints material reminders. /kcraft mailchecked <item ID>
   requires a matching bag increase; /kcraft mailreviewed <item ID> overrides
@@ -531,6 +535,7 @@ Useful commands
   /kcraft reconcile show an uncertain purchase and its acknowledgement instructions
   /kcraft mailchecked <item ID>  acknowledge a purchased material after collection
   /kcraft mailreviewed <item ID> explicitly clear a manually checked mail reminder
+  /kcraft resetmail  drop all stuck mail tracking for this character
   /kcraft deliveries review  open the per-card delivery and reservation panel
   /kcraft deliveries  review this character's tracked materials and bag counts
   /kcraft cd        compare cooldowns and estimated returns for one cast

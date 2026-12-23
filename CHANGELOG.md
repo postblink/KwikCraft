@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- Settings has a **Reset mailbox** button that drops items stuck as waiting in mail. `/kcraft resetmail` does the same.
+- Items you collect and list through another addon between scans no longer get stuck as waiting in mail.
+- Refreshed the bundled price estimates. Data by [Umbral Market](https://umbralmarket.com/forever).
+
 ## 1.2.1
 
 The first public beta, and a new name: ForeverTaskDirector is now **KwikCraft**.

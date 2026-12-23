@@ -1267,6 +1267,17 @@ function addon:SyncResaleHoldings()
     return changed
 end
 
+-- Scans are too far apart to be the only look at the bags: stock collected and listed between two
+-- of them would wait in the mail forever. Only a full lot counts, since it can arrive in parts.
+function addon:NoteResaleArrivals()
+    if not self.identityReady or not KwikCraftDB then return end
+    for itemID, holding in pairs(self:GetResaleHoldings()) do
+        if not holding.seenInBags and self:GetBagItemCount(itemID) >= holding.qty then
+            holding.seenInBags = true
+        end
+    end
+end
+
 -- Turn "/kcraft watch" input (item id, shift-clicked link or exact name) into an item id
 function addon:ResolveItemArg(text)
     if type(text) ~= "string" or text == "" then
@@ -1822,6 +1833,15 @@ function addon:HandleSlashCommand(msg)
         self:ShowDeliveries()
     elseif cmd == "deliveries" then
         if self:ReviewDeliveries(true) == 0 then self:Print("No tracked material deliveries for this character.") end
+    elseif cmd == "resetmail" then
+        local _, waiting = self:DeliveryRows(true)
+        if rest ~= "confirm" then
+            self:Print(string.format("%d waiting in KwikCraft's mail tracking. Collect any real mail first, then type "
+                .. "/kcraft resetmail confirm. Your mailbox and sales history aren't touched.", waiting))
+        else
+            local dropped, reason = self:ResetMailbox()
+            self:Print(reason or string.format("Mailbox reset: %d dropped. Sales history kept.", dropped))
+        end
     elseif cmd == "mailchecked" or cmd == "mailreviewed" then
         local itemID = tonumber(rest)
         local mail = KwikCraftDB.pendingOwnedMail and KwikCraftDB.pendingOwnedMail[self:GetCharKey()]
@@ -2018,9 +2038,11 @@ function addon:HandleSlashCommand(msg)
             .. " | /kcraft clear | /kcraft reset | /kcraft debug"
             .. " | /kcraft deliveries | /kcraft profit [item] | /kcraft cost <ID> <bag count> <total copper>"
             .. " | /kcraft price <item ID> | /kcraft reconcile | /kcraft mailchecked <item ID>"
-            .. " | /kcraft mailreviewed <item ID>")
+            .. " | /kcraft mailreviewed <item ID> | /kcraft resetmail")
     end
 end
+
+addon:RegisterEvent("BAG_UPDATE", function(self) self:NoteResaleArrivals() end)
 
 -- Keep profession ranks current for requirement checks and recipe suggestions
 addon:RegisterEvent("PLAYER_LOGIN", function(self)
