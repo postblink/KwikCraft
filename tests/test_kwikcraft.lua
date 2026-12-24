@@ -1020,17 +1020,21 @@ check(KwikCraftDB.uncertainPurchase and KwikCraftDB.uncertainPurchase.auctionID 
     "generic AH error keeps the buyout outcome uncertain")
 addon:HandleSlashCommand("reconcile checked")
 
-itemListings = { { auctionID = 75, buyoutAmount = 10, quantity = 10 } }
+itemListings = { { auctionID = 75, buyoutAmount = 1001, quantity = 10 } }
 itemTask.needQty = 1
 itemTask.verifiedCheapQty = 10; itemTask.verifiedAt = serverNow
 do
     local before = called("PlaceBid")
     check(not addon:ExecuteTaskCommodityPurchase(itemTask) and called("PlaceBid") == before,
-        "item buyout does not buy a stack larger than the remaining need")
+        "ten grouped items above the limit are not each a tenth of the price")
 end
 itemListings = { { auctionID = 75, buyoutAmount = 21, quantity = 2 } }
-check(addon:ComputeItemSearchDepth(3836, 10) == 0,
-    "non-commodity fractional unit price cannot round below the buy ceiling")
+do
+    local none = addon:ComputeItemSearchDepth(3836, 20)
+    local units, each, id, buyout, buys = addon:ComputeItemSearchDepth(3836, 21, 1)
+    check(none == 0 and units == 2 and each == 21 and id == 75 and buyout == 21 and buys == 1,
+        "a grouped listing is priced per item and bought one at a time")
+end
 addon:GetMarketData().prices[3836] = { minPrice = 90, timestamp = serverNow - 7200 }
 itemListings = {}
 addon:ComputeItemSearchDepth(3836, 10)
@@ -3014,6 +3018,25 @@ do -- A recipe batch shrinks to the crafts the gold covers, and grows back
         check(mock.batchLimit == "paid", "already committed materials override a smaller stock cap")
     end
     robe.verifiedCheapQty = nil
+    bags[65001] = 2
+    addon:SyncTaskShoppingStep(robe)
+    check(not robe.batchFloor and robe.batchCrafts == 3 and robe.needQty == 3 and not robe.restockHeld,
+        "finished gear in bags shrinks the batch and what it buys")
+    check(batchTip(robe):find("Why x3? In bags", 1, true), "explains x3? in bags")
+    bags[65001] = 5
+    addon:SyncTaskShoppingStep(robe)
+    check(robe.restockHeld and not robe.canBuyMaterial and not robe.readyToCraft,
+        "a full batch in bags stops the restock")
+    robe.limitedUse = true
+    addon:SyncTaskShoppingStep(robe)
+    check(robe.batchCrafts == 5 and not robe.restockHeld, "a cooldown craft ignores finished stock")
+    robe.limitedUse, robe.taskType = nil, addon.TASK_TYPES.SKILL_UP
+    addon:SyncTaskShoppingStep(robe)
+    check(robe.batchCrafts == 5 and not robe.restockHeld, "a skill-up ignores finished stock")
+    robe.taskType, bags[65001] = addon.TASK_TYPES.PROFIT_CRAFT, nil
+    addon:SyncTaskShoppingStep(robe)
+    check(robe.batchCrafts == 5 and not robe.restockHeld and robe.canBuyMaterial,
+        "selling the stock brings the batch back")
     KwikCraftDB.pendingOwnedMail[addon:GetCharKey()][65002] = { qty = 4 }
     money = 30000
     addon:SyncTaskShoppingStep(robe)
@@ -3120,7 +3143,7 @@ do -- Own listings: summed per item, and those still selling cap the batch
     C_AuctionHouse.QueryOwnedAuctions = function() queries = queries + 1 end
     local function listing(id, auctionID, qty, unit)
         return { auctionID = auctionID, itemKey = { itemID = id }, quantity = qty,
-            buyoutAmount = qty * unit, status = 0 }
+            buyoutAmount = unit, status = 0 }
     end
     owned = { listing(65001, 1, 2, 39000), listing(65001, 2, 2, 38000), listing(65001, 3, 1, 45000),
         listing(65001, 4, 1, 46000), { auctionID = 5, itemKey = { itemID = 65001 }, quantity = 9, status = 1 } }
@@ -4317,7 +4340,7 @@ do -- Live reagent costs are display-only and price the selected batch's actual 
         ConfirmCommoditiesPurchase = function() confirmed = true end,
         CancelCommoditiesPurchase = function() end,
         GetNumItemSearchResults = function() return 1 end,
-        GetItemSearchResultInfo = function() return { auctionID = 1, buyoutAmount = 200, quantity = 2 } end,
+        GetItemSearchResultInfo = function() return { auctionID = 1, buyoutAmount = 100, quantity = 2 } end,
     }
     local first = { itemID = 998810, name = "Tier Material", count = 3, requiredQty = 6,
         unitPrice = 100, maxUnitBuy = 150 }
@@ -4523,8 +4546,8 @@ do -- Live reagent costs are display-only and price the selected batch's actual 
     tiers[1], tiers[3] = tiers[3], tiers[1]
     inspect()
     fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = first.itemID })
-    check(card.craftBtn:GetText() == "Buy 2 for 2s" and not card.postBtn:IsShown(),
-        "an item listing shows its complete stack and exact buyout")
+    check(card.craftBtn:GetText() == "Buy 1 for 1s" and not card.postBtn:IsShown(),
+        "a grouped item listing offers one at its exact buyout")
     check(has(card.line1, "Listing") and not has(card.line1, "Indicative")
         and not has(card.line1, "Server quote"), "non-commodity cards keep existing single-listing instructions only")
     serverNow = serverNow + addon.CONFIG.VERIFY_MAX_AGE + 1
@@ -6811,16 +6834,25 @@ do
         check(plan.batchNetProfit == 125000, "after pickup a rebuild keeps the batch basis for unspent materials")
         _G.C_AuctionHouse.GetNumItemSearchResults = function() return 1 end
         _G.C_AuctionHouse.GetItemSearchResultInfo = function()
-            return { auctionID = 667, quantity = 5, buyoutAmount = 150001 }
+            return { auctionID = 667, quantity = 5, buyoutAmount = 50001 }
         end
         local bids = 0
         _G.C_AuctionHouse.PlaceBid = function() bids = bids + 1 end
         addon:InspectTaskCommodity(plan)
         fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = second })
-        check(plan.bestAuctionID == 667 and not addon:ExecuteItemBuyout(plan) and bids == 0,
-            "item buyout cannot spend the same batch margin twice")
+        check(plan.bestAuctionID == 667 and plan.bestAuctionQty == 1 and addon:ExecuteItemBuyout(plan) and bids == 1,
+            "one of a grouped listing fits the batch margin")
+        fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 667)
+        addon:InspectTaskCommodity(plan)
+        fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = second })
+        wipe(chatLog)
+        check(plan.bestAuctionID == 667 and not addon:ExecuteItemBuyout(plan) and bids == 1
+            and chatContains("no longer meets its margin"),
+            "single buyouts cannot spend the same batch margin twice")
         addon:ResetPendingTransactions()
         price(second, 20000)
+        addon.GetBagItemCount = function(_, id) return id == first and 5 or id == second and 1 or 0 end
+        addon:HandleSlashCommand("mailchecked " .. second)
         addon.GetBagItemCount = function() return 0 end
         addon:EvaluateTasks()
         check(findTask("Fixture Brew").batchNetProfit == 275000, "a new batch does not inherit consumed costs")
@@ -7033,8 +7065,8 @@ do
         check(batchTip(refill):find("Why x12? Recent sales", 1, true), "explains x12? recent sales")
         addon:RecordSaleOutcome("SOLD", output, "Test Potion", 28, 500000, 450000)
         local thin = consumable("Test Potion", "Alchemy", 11800)
-        check(thin and thin.batchCrafts == 20 and thin.batchNetProfit == 24200,
-            "a proven seller can restock 20 on a 12% return")
+        check(thin and thin.batchCrafts == 40 and thin.batchNetProfit == 48400,
+            "a proven seller can restock 40 on a 12% return")
         check(thin and select(2, addon:BatchProjection(thin)), "the quote check accepts the same thinner return")
         if thin then thin.minRoi = nil end
         check(thin and not select(2, addon:BatchProjection(thin)), "other cards keep the full return at the quote")
@@ -7948,7 +7980,7 @@ do
                 "outside listing with creation before bag change records only once")
             local savedOwned = api.GetOwnedAuctions
             api.GetOwnedAuctions = function() return { { auctionID = nextID, itemKey = { itemID = id },
-                quantity = 5, status = 0, buyoutAmount = 50000 } } end
+                quantity = 5, status = 0, buyoutAmount = 10000 } } end
             fire("OWNED_AUCTIONS_UPDATED")
             local listing = addon:GetMarketData().ownedAuctions[id]
             check(listing and listing.quantity == 5 and not listing.isUndercut,
@@ -8171,6 +8203,12 @@ do
             nativePost(1, 11000); inbox = { invoice(1, 11000, 550, 30) }; addon:ReadAuctionMail()
             check(report(id).net == 18874 and report(id).open == 0, "partial sale before cancel, then relist")
             if arg and arg[1] == "--cancel-fixture" then print(addon:ExportFlight()) end
+            resetBook(); bags[id] = 5
+            nativePost(5, 10000); fire("AUCTION_CANCELED", nextID)
+            check(book().posts[nextID].cancelled, "the client reports a cancellation")
+            inbox = { invoice(5, 10000, 2500, 30) }; addon:ReadAuctionMail()
+            check(report(id).matched == 5 and report(id).open == 0 and not book().posts[nextID],
+                "a full sale invoice outranks an earlier cancellation event")
             resetBook(); evaluate(); slash("trace on")
             nativeBuy(herb, 2, 1001); nativeBuy(vial, 2, 60)
             cb.CraftRecipe(8801, 2); fire("TRADE_SKILL_CRAFT_BEGIN", 9999); craftBags(2)
@@ -8189,7 +8227,7 @@ do
             _G.C_Item = origItemAPI
             nextID = nextID + 1; fire("AUCTION_HOUSE_AUCTION_CREATED", nextID)
             api.GetOwnedAuctions = function() return { { auctionID = nextID, itemKey = { itemID = id },
-                quantity = 2, status = 0, buyoutAmount = 20000 } } end
+                quantity = 2, status = 0, buyoutAmount = 10000 } } end
             fire("OWNED_AUCTIONS_UPDATED"); fire("OWNED_AUCTIONS_UPDATED")
             check(report(id).open == 2 and KwikCraftDB.ledger.posts == 2,
                 "C_Item fallback and same-ID owned evidence can settle before bag updates")

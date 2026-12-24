@@ -297,9 +297,10 @@ Testing profession progression
   craft can qualify at 1g estimated profit for the whole feasible batch after
   estimated lost deposits, still requiring 18% ROI, or 10% when recent sales
   are strong. The starting batches are five casts for Alchemy and three for
-  Cooking. Finished stock in bags and known listings reduce the restock;
-  listings seen undercut do not, wherever you posted them. Other profit crafts keep the 1g50s
-  per-craft minimum. The skill-up rule is separate.
+  Cooking. Finished stock in bags and known listings reduce the batch of
+  every profit craft except cooldowns; listings seen undercut do not, wherever
+  you posted them. Skill-up crafts ignore both. Other profit crafts keep the
+  1g50s per-craft minimum. The skill-up rule is separate.
 - Cooldowns (/kcraft cd) compares one use at a time: materials, cost of inputs
   missing from bags and estimated margin before deposits. Reopen the relevant
   profession for current timers. Alternatives can share a cooldown; the list
@@ -325,7 +326,7 @@ Testing profession progression
   for sell-through. If the last three days differ by at least 20 percentage
   points and cover five or more units across two mail days, the card uses
   that shorter window instead. Cancellations do not count. Strong sales can raise
-  the restock to 20 casts, never past what you recently sold unless that is
+  the restock to 40 casts, never past what you recently sold unless that is
   below the starting batch; frequent expirations can
   reduce it to one. Older undated totals cannot increase the batch size.
 - Hover an economic card for "Why this card", the relevant local asking-price

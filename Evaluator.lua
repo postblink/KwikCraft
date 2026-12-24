@@ -1369,6 +1369,13 @@ local function BatchBuyCost(list, n)
     return total
 end
 
+-- Finished units in bags count toward the batch of anything made to sell. A cooldown craft is
+-- worth doing whenever it is ready, and a skill-up is about the point, not the stock.
+local function CountsBagStock(task)
+    return task.taskType == addon.TASK_TYPES.PROFIT_CRAFT and not task.limitedUse
+        and type(task.avgMade) == "number" and task.avgMade > 0
+end
+
 -- Crafts a recipe card can buy for now: its full batch, cut down to what the spendable gold
 -- and the stock verified under the buy limit cover, never below one craft. Reagents already
 -- bought count as had, so a batch is never cut below them.
@@ -1387,7 +1394,7 @@ local function FitCraftBatch(task, gold)
     end
     local n, limit = full, nil
     local active = list[task.shoppingIndex or 1]
-    if task.batchFloor then
+    if CountsBagStock(task) then
         n = n - math.floor((task.outputInBags or 0) / task.avgMade + 1e-9)
         if n < full then limit = "bags" end
     end
@@ -1428,13 +1435,16 @@ function addon:UpdateTaskReach(task)
             return
         end
         task.outOfReach = gold ~= nil and RemainingBuyCost(task) > gold
-        if task.batchFloor then
-            local below = (task.netOutputValue - task.totalReagentCost - task.plannedDeposit)
+        if CountsBagStock(task) and task.fullBatchCrafts then
+            local below = task.batchFloor and (task.netOutputValue - task.totalReagentCost - task.plannedDeposit)
                 * task.batchCrafts < task.batchFloor
-            task.restockHeld = task.outputInBags > 0
-                and (below or task.outputInBags >= task.fullBatchCrafts * task.avgMade)
+            local inBags = task.outputInBags or 0
+            task.restockHeld = inBags > 0
+                and (below or inBags >= task.fullBatchCrafts * task.avgMade)
             if task.restockHeld then task.canBuyMaterial, task.readyToCraft = false, false end
             if below then task.outOfReach = true end
+        else
+            task.restockHeld = nil
         end
         return
     end

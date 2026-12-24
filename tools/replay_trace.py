@@ -81,8 +81,8 @@ def replay(raw):
                     raise ValueError("broken listing reference")
                 listing = posts[ref]
                 product, venue, left, basis, deposit, cancelled = listing
-                # Read order is not sale order: part of a cancelled stack may already have sold.
-                possible = code == "CANCELLED" or (code == "SOLD" and n < left)
+                # The client also reports a cancellation for listings that went on to sell, in part or in full.
+                possible = code in {"CANCELLED", "SOLD"}
                 if item != product or venue != house or n > left or (cancelled and not possible):
                     raise ValueError("listing mismatch")
                 if code == "CANCEL":

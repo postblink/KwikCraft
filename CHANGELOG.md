@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.3
+
+- Finished items in your bags now reduce the suggested batch for every profit craft, not only potions and food. Cooldown and skill-up crafts are left alone.
+- Potions, elixirs and food that have been selling well can now be restocked in batches of up to 40 crafts, up from 20. Batches still never go past what you recently sold unless that is below the normal starting batch.
+- Fixed the price of gear and other items that don't stack when several are listed together. The price of one was divided by the number listed, so they looked cheaper than they were. KwikCraft now shows and buys them one at a time.
+- Fixed undercut detection for stacks. Your listing's price was divided by the stack size, so undercut stacks looked like they were still selling and held back new batches.
+- Fixed sales missing from profit tracking when the game had reported the listing as cancelled.
+- Refreshed the bundled price estimates. Data by [Umbral Market](https://umbralmarket.com/forever).
+
 ## 1.2.2
 
 - Settings has a **Reset mailbox** button that drops items stuck as waiting in mail. `/kcraft resetmail` does the same.

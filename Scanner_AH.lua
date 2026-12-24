@@ -581,18 +581,19 @@ function addon:ComputeItemSearchDepth(itemID, maxUnitBuy, maxQty)
     for i = 1, numResults do
         local result = C_AuctionHouse.GetItemSearchResultInfo(itemKey, i)
         if result and result.buyoutAmount and result.buyoutAmount > 0 and not result.containsOwnerItem then
+            -- A row can group identical items. Its buyout is the price of one, and a bid buys one.
             local qty = (result.quantity and result.quantity > 0) and result.quantity or 1
-            local unitPrice = result.buyoutAmount / qty
+            local unitPrice = result.buyoutAmount
             if not lowestUnitPrice or unitPrice < lowestUnitPrice then
                 lowestUnitPrice = unitPrice
             end
-            if (not maxUnitBuy or unitPrice <= maxUnitBuy) and (not maxQty or qty <= maxQty) then
+            if (not maxUnitBuy or unitPrice <= maxUnitBuy) and (not maxQty or maxQty >= 1) then
                 cumulativeQty = cumulativeQty + qty
                 if result.auctionID and (not bestUnitPrice or unitPrice < bestUnitPrice) then
                     bestUnitPrice = unitPrice
                     bestAuctionID = result.auctionID
                     bestBuyoutAmount = result.buyoutAmount
-                    bestQty = qty
+                    bestQty = 1
                 end
             end
         end
@@ -1414,7 +1415,8 @@ function addon:OnOwnedAuctionsUpdated()
         -- saw created at this market, and require the expected item before using it.
         if post and itemID and itemID == post.itemID and (a.status == nil or a.status == 0) then
             local qty = (a.quantity and a.quantity > 0) and a.quantity or 1
-            local unitBuyout = a.buyoutAmount and math.floor(a.buyoutAmount / qty) or 0
+            -- The client reports the buyout per unit, for stacks too.
+            local unitBuyout = a.buyoutAmount or 0
             local marketMin = self:GetCachedMinPrice(itemID)
             -- An undercut listing is not selling, whoever posted it. Only KwikCraft's own may be cancelled here.
             local beaten = marketMin and marketMin > 0 and unitBuyout > marketMin
@@ -1674,7 +1676,7 @@ do
                 found = r
             end
         end
-        item = found and Intent(key.itemID, found.quantity)
+        item = found and Intent(key.itemID, 1) -- one bid buys one item of a grouped row
         if item then
             item.auction, item.amount, item.before = auction, amount, addon:GetBagItemCount(key.itemID)
             Note("BID", item)
@@ -1727,7 +1729,7 @@ do
         for _, a in ipairs(owned or {}) do
             if a.auctionID == row.auction then
                 if exact or not a.itemKey or a.itemKey.itemID ~= id or a.quantity ~= qty
-                    or a.buyoutAmount ~= row.amount or a.status ~= 0 then
+                    or a.buyoutAmount ~= row.unitPrice or a.status ~= 0 then
                     listing = nil; Note("CONFLICT", row); return
                 end
                 exact = true

@@ -439,7 +439,7 @@ local function FormatTaskCardLines(task, stage)
         if not age then return "Listing expired", "Check the current price again." end
         if not listing.bestAuctionID then return "No eligible listing", "Check again later." end
         return string.format("Listing: %dx %s", listing.bestAuctionQty, listing.targetItemName or "item"),
-            "Stack total: " .. Coin(listing.bestBuyoutAmount) .. "  /  " .. addon:FormatAge(age), age
+            "Price: " .. Coin(listing.bestBuyoutAmount) .. "  /  " .. addon:FormatAge(age), age
     end
     local inspected, projected, age = FormatInspectedReagentLines(task, stage)
     if inspected then return inspected, projected, age or quoteAge end

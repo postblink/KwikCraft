@@ -608,8 +608,9 @@ local function Match(book, kind, id, name, qty, gross, money, data)
         local stacked = not sold and data.systemReturn and data.attachment == id and candidate.name
             and name == candidate.name .. " (" .. qty .. ")"
         if (candidate.name == name or stacked) and candidate.qty >= qty and Now() - candidate.time <= 33 * DAY
-            -- A cancellation can follow a partial fill. It cannot also sell the entire lot.
-            and (not candidate.cancelled or kind == "CANCELLED" or (sold and qty < candidate.qty))
+            -- AUCTION_CANCELED also reaches listings that went on to sell in full, so it never
+            -- outranks a seller invoice. A real return removes the lot when its mail is matched.
+            and (sold or not candidate.cancelled or kind == "CANCELLED")
             and (not sold or candidate.unit * qty == gross) then
             if post then return nil, "AMBIGUOUS" end
             key, post = k, candidate
