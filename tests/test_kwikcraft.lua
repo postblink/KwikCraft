@@ -8814,6 +8814,72 @@ do
         inbox = { invoice(3, 10000, 1500, 30) }; addon:ReadAuctionMail()
         check(report(id).net == 27499, "an obsolete unmatched post cannot poison the same price next month")
         resetBook()
+        do -- One invoice paying for units of several listings at the same price.
+            local function posts()
+                local open = {}
+                for auction, listing in pairs(KwikCraftDB.chars[ME].profit.posts) do
+                    tinsert(open, { auction = auction, post = listing })
+                end
+                table.sort(open, function(a, b) return a.auction < b.auction end)
+                return open
+            end
+            local function pair()
+                resetBook()
+                post(resale(3, 1001)); serverNow = serverNow + 60; post(resale(2, 800))
+            end
+            pair()
+            inbox = { invoice(5, 10000, 2501, 60) }
+            check(addon:ReadAuctionMail() == 1 and addon:ReadAuctionMail() == 0, "a spanning invoice is one mail, once")
+            local r, rows = report(id), KwikCraftDB.chars[ME].profit.rows
+            check(r.sold == 5 and r.seen == 5 and r.matched == 5 and r.open == 0 and not next(r.reasons)
+                and r.proceeds == 47499 and r.cut == 2501 and r.cost == 1801 and r.net == 45698,
+                "an invoice for exactly two listings settles both, with units, gross and cost conserved")
+            check(#rows == 2 and rows[1].qty == 3 and rows[2].qty == 2 and rows[1].auction < rows[2].auction
+                and rows[1].cost == 1001 and rows[2].cost == 800 and rows[1].cut == 1500 and rows[2].cut == 1001
+                and rows[1].refund == 30 and rows[2].refund == 30, "the older listing is filled first")
+            check(KwikCraftDB.ledger.soldUnits == 5 and KwikCraftDB.ledger.grossSales == 50000,
+                "the sales ledger counts the spanning invoice once")
+            pair()
+            post(resale(3, 900), 9000)
+            inbox = { invoice(4, 10000, 2000, 40) }; addon:ReadAuctionMail()
+            r = report(id)
+            local rest = posts()
+            check(r.sold == 4 and r.open == 4 and r.proceeds == 38000 and r.cut == 2000 and r.cost == 1401
+                and #rest == 2 and rest[1].post.qty == 1 and rest[1].post.deposit == 20 and rest[1].post.cost == 400
+                and rest[2].post.qty == 3 and rest[2].post.deposit == 30,
+                "a spanning invoice leaves the rest of the last listing it reached, and other listings, open")
+            tinsert(inbox, invoice(1, 10000, 500, 20))
+            check(addon:ReadAuctionMail() == 1 and report(id).sold == 5 and report(id).open == 3
+                and report(id).cost == 1801 and report(id).proceeds == 47500 and not next(report(id).reasons),
+                "a later single-listing invoice still matches the listing a spanning invoice left behind")
+            tinsert(inbox, invoice(3, 9000, 1350, 30))
+            check(addon:ReadAuctionMail() == 1 and report(id).sold == 8 and report(id).open == 0
+                and report(id).net == 73150 - 2701, "and so does the listing it never touched")
+            pair()
+            inbox = { invoice(6, 10000, 3000, 60) }; addon:ReadAuctionMail()
+            r = report(id)
+            check(not r.net and r.open == 5 and r.reasons.NO_POST == 6 and r.listed == 1801,
+                "an invoice for more than the listings hold together stays unmatched")
+            pair()
+            inbox = { invoice(5, 10000, 2500, 50) }; addon:ReadAuctionMail()
+            r = report(id)
+            check(not r.net and r.open == 5 and r.reasons.DEPOSIT == 5 and r.listed == 1801
+                and posts()[1].post.deposit == 30,
+                "a refund that disagrees with the listings' deposits settles none of them")
+            pair()
+            posts()[2].post.market = "blackwater"
+            inbox = { invoice(5, 10000, 2500, 60) }; addon:ReadAuctionMail()
+            r = report(id)
+            check(not r.net and r.open == 5 and r.reasons.AMBIGUOUS == 5,
+                "listings in different houses are not combined")
+            resetBook()
+            post(resale(3, 1001)); post(resale(2, 800), 9000)
+            inbox = { invoice(5, 10000, 2500, 60) }; addon:ReadAuctionMail()
+            r = report(id)
+            check(not r.net and r.open == 5 and r.reasons.NO_POST == 5,
+                "a listing at another price is never drawn into a spanning invoice")
+        end
+        resetBook()
         local idle = resale(3, 1001); price(id, 10001); assert(addon:ExecuteTaskPost(idle))
         serverNow = serverNow + DAY
         fire("AUCTION_HOUSE_AUCTION_CREATED", 7789)

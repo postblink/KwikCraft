@@ -693,6 +693,64 @@ local function PickReturn(found, data)
     if #fits == 1 or same or (#fits <= (data.peers or 1) and fits[1].exact) then return first end
 end
 
+-- Thirty-day auction mail is a rejection bound, not a way to infer time of sale.
+local function Stale(post, data)
+    return post.time > Now() or Now() - post.time > 33 * DAY or type(data.expires) ~= "number"
+        or not (data.expires > 0 and data.expires < math.huge)
+        or data.expires + 60 < post.time + 30 * DAY
+end
+
+-- One invoice can pay for units of several listings at one price when none of them holds that
+-- many. The oldest listing is filled first, and nothing is settled unless the listings together
+-- cover the invoice and every deposit agrees with it. Returns one row per listing.
+local function MatchAcross(book, id, name, qty, gross, data)
+    local found, total = {}, 0
+    for k, post in pairs(book.posts) do
+        if post.name == name and post.unit * qty == gross and Now() - post.time <= 33 * DAY then
+            tinsert(found, { key = k, post = post })
+            total = total + post.qty
+        end
+    end
+    if total < qty then return nil, "NO_POST" end
+    table.sort(found, function(a, b)
+        if a.post.time ~= b.post.time then return a.post.time < b.post.time end
+        return a.key < b.key
+    end)
+    local parts, left, refund = {}, qty, data.refund
+    for _, f in ipairs(found) do
+        local post = f.post
+        if post.market ~= found[1].post.market then return nil, "AMBIGUOUS" end
+        if left > 0 then
+            if post.rest then return nil, "AMBIGUOUS" end
+            if post.id ~= id then return nil, "NO_POST" end
+            if Stale(post, data) then return nil, "STALE" end
+            if not Whole(post.deposit, 0) then return nil, "DEPOSIT" end
+            -- A listing sold out hands back its whole deposit. Only the last one can keep some.
+            local n = math.min(left, post.qty)
+            local back = left > n and post.deposit or refund
+            if back > refund or back > post.deposit or (n == post.qty and back ~= post.deposit) then
+                return nil, "DEPOSIT"
+            end
+            left, refund = left - n, refund - back
+            tinsert(parts, { key = f.key, post = post, qty = n, refund = back })
+        end
+    end
+    local cut = data.cut
+    for i, p in ipairs(parts) do
+        local post = p.post
+        local fee = i == #parts and cut or math.floor(data.cut * p.qty / qty)
+        cut = cut - fee
+        local part = Split(post, p.qty)
+        if post.qty == 0 then book.posts[p.key] = nil end
+        part.id, part.name, part.market, part.kind, part.auction = id, post.name, post.market, "SOLD", p.key
+        part.trace, part.refund = post.trace, p.refund
+        post.deposit = post.deposit - p.refund
+        part.proceeds, part.cut, part.delay = post.unit * p.qty - fee, fee, Now() - post.time
+        parts[i] = part
+    end
+    return parts
+end
+
 local function Match(book, kind, id, name, qty, gross, money, data)
     if not data or not Whole(data.count, 1) or data.count ~= qty or not id then return nil, "BAD_INVOICE" end
     local sold = kind == "SOLD"
@@ -716,17 +774,15 @@ local function Match(book, kind, id, name, qty, gross, money, data)
             tinsert(found, { key = k, post = candidate, exact = candidate.qty == qty, stacked = stacked })
         end
     end
+    if sold and #found == 0 then return MatchAcross(book, id, name, qty, gross, data) end
     local pick = found[1]
     if #found > 1 then
         pick = not sold and type(data.expires) == "number" and PickReturn(found, data)
         if not pick then return nil, "AMBIGUOUS" end
     end
     if pick then key, post = pick.key, pick.post end
-    -- Thirty-day auction mail is a rejection bound, not a way to infer time of sale.
     if not post or id ~= post.id then return nil, "NO_POST" end
-    if post.time > Now() or Now() - post.time > 33 * DAY or type(data.expires) ~= "number"
-        or not (data.expires > 0 and data.expires < math.huge)
-        or data.expires + 60 < post.time + 30 * DAY then return nil, "STALE" end
+    if Stale(post, data) then return nil, "STALE" end
     if not Whole(post.deposit, 0) then return nil, "DEPOSIT" end
     if sold then
         if not post.rest and (data.refund > post.deposit or (qty == post.qty and data.refund ~= post.deposit)) then
@@ -762,9 +818,11 @@ function addon:TrackProfitMail(kind, id, name, qty, gross, money, data)
     if not row then
         row = { kind = "UNKNOWN", observed = kind, id = id, name = name, qty = qty, reason = reason }
     end
-    self:TraceTrade(reason or kind, row, row.external, row.trace)
-    if row.lost and self.mailOpen then AddReturn(book, row) end
-    Record(book, row)
+    for _, part in ipairs(row[1] and row or { row }) do
+        self:TraceTrade(reason or kind, part, part.external, part.trace)
+        if part.lost and self.mailOpen then AddReturn(book, part) end
+        Record(book, part)
+    end
 end
 
 -- On-demand audit only. Book() creates and prunes records; a hover must do neither.
