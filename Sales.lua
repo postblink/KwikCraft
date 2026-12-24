@@ -129,13 +129,55 @@ local function ReadMail(index, patterns, scan)
         { count = qty, attachment = itemID, systemReturn = reply == false and not returned and money == 0 }
 end
 
--- Check unscoped keys from earlier builds until those inbox messages expire.
-local function AlreadySeen(seen, key, bucket, claimed)
-    for offset = 0, 2 do
-        local stamp = key .. "@" .. (bucket + (offset == 2 and -1 or offset))
-        if seen[stamp] and not claimed[stamp] then
-            claimed[stamp] = true
-            return true
+-- Stamps already stored, grouped by the mail they describe and ordered by expiry bucket
+local function IndexSeen(seen)
+    local index = {}
+    for stamp in pairs(seen) do
+        local base, bucket = strmatch(stamp, "^(.*)#%d+@(%-?%d+)$")
+        if base then
+            index[base] = index[base] or {}
+            tinsert(index[base], { stamp = stamp, bucket = tonumber(bucket) })
+        end
+    end
+    for _, stamps in pairs(index) do
+        table.sort(stamps, function(a, b)
+            if a.bucket ~= b.bucket then return a.bucket < b.bucket end
+            return a.stamp < b.stamp
+        end)
+    end
+    return index
+end
+
+-- Pair inbox mails with stored stamps of the same identity whose expiry is within one bucket.
+-- The time left drifts between reads, so the pairing goes by expiry order rather than by a
+-- per-bucket counter: one mail crossing a bucket edge must not renumber an identical neighbour.
+local function ClaimSeen(mails, field, index)
+    local groups = {}
+    for _, mail in ipairs(mails) do
+        if not mail.seen then
+            local base = mail[field]
+            groups[base] = groups[base] or {}
+            tinsert(groups[base], mail)
+        end
+    end
+    for base, group in pairs(groups) do
+        local stamps = index[base]
+        if stamps then
+            table.sort(group, function(a, b)
+                if a.bucket ~= b.bucket then return a.bucket < b.bucket end
+                return a.order < b.order
+            end)
+            local at = 1
+            for _, mail in ipairs(group) do
+                while stamps[at] and (stamps[at].claimed or stamps[at].bucket < mail.bucket - 1) do
+                    at = at + 1
+                end
+                local stamp = stamps[at]
+                if stamp and stamp.bucket <= mail.bucket + 1 then
+                    stamp.claimed, mail.seen = true, true
+                    at = at + 1
+                end
+            end
         end
     end
 end
@@ -167,33 +209,41 @@ function addon:ReadAuctionMail()
     if removed then
         tinsert(patterns, { "CANCELLED", removed })
     end
-    local occurrences, returns, claimed = {}, {}, {}
+    local mails, returns = {}, {}
     local scan = { complete = complete, visible = {} }
-    local recorded = 0
     for i = 1, numItems do
         local kind, name, qty, gross, received, itemID, daysLeft, invoice = ReadMail(i, patterns, scan)
         if kind then
-            local base = kind .. "|" .. name .. "|" .. tostring(gross)
-            occurrences[base] = (occurrences[base] or 0) + 1
-            local legacy = base .. "#" .. occurrences[base]
             local expires = now + daysLeft * DAY
-            local bucket = math.floor(expires / EXPIRY_BUCKET)
-            local scoped = self:GetCharKey() .. "|" .. base .. "|" .. qty
-            local group = scoped .. "@" .. bucket
-            occurrences[group] = (occurrences[group] or 0) + 1
-            local key = scoped .. "#" .. occurrences[group]
-            if not AlreadySeen(seen, key, bucket, claimed) and not AlreadySeen(seen, legacy, bucket, claimed) then
-                local stamp = key .. "@" .. bucket
-                seen[stamp], claimed[stamp] = expires, true
-                self:RecordSaleOutcome(kind, itemID, name, qty, gross, received)
-                invoice.expires = expires
-                if kind == "SOLD" then
-                    self:TrackProfitMail(kind, self:ResolveSoldItemID(name), name, qty, gross, received, invoice)
-                else
-                    tinsert(returns, { kind, itemID, name, qty, invoice })
-                end
-                recorded = recorded + 1
+            -- Unscoped keys from earlier builds are checked until those inbox messages expire.
+            local legacy = kind .. "|" .. name .. "|" .. tostring(gross)
+            tinsert(mails, { order = #mails + 1, kind = kind, name = name, qty = qty, gross = gross,
+                received = received, itemID = itemID, invoice = invoice, expires = expires,
+                bucket = math.floor(expires / EXPIRY_BUCKET), legacy = legacy,
+                scoped = self:GetCharKey() .. "|" .. legacy .. "|" .. qty })
+        end
+    end
+    local index = IndexSeen(seen)
+    ClaimSeen(mails, "scoped", index)
+    ClaimSeen(mails, "legacy", index)
+    local recorded = 0
+    for _, mail in ipairs(mails) do
+        if not mail.seen then
+            local occurrence, stamp = 0
+            repeat
+                occurrence = occurrence + 1
+                stamp = mail.scoped .. "#" .. occurrence .. "@" .. mail.bucket
+            until not seen[stamp]
+            seen[stamp] = mail.expires
+            self:RecordSaleOutcome(mail.kind, mail.itemID, mail.name, mail.qty, mail.gross, mail.received)
+            mail.invoice.expires = mail.expires
+            if mail.kind == "SOLD" then
+                self:TrackProfitMail(mail.kind, self:ResolveSoldItemID(mail.name), mail.name, mail.qty,
+                    mail.gross, mail.received, mail.invoice)
+            else
+                tinsert(returns, { mail.kind, mail.itemID, mail.name, mail.qty, mail.invoice })
             end
+            recorded = recorded + 1
         end
     end
     -- Apply partial sales before a remaining stack's return, regardless of inbox order.

@@ -8688,6 +8688,20 @@ do
         check(report(id).sold == 2, "pickup cannot count the remaining invoice twice")
         resetBook()
         post(resale(3, 1001))
+        inbox = { invoice(1, 10000, 500, 10), invoice(1, 10000, 500, 10) }
+        local edge = math.floor(inbox[1].expires / 600) * 600 + 1200
+        inbox[1].expires, inbox[2].expires = edge, edge + 150
+        local soldBefore = KwikCraftDB.ledger.soldUnits or 0
+        check(addon:ReadAuctionMail() == 2, "two identical invoices in one time bucket both count")
+        inbox[1].expires, inbox[2].expires = edge - 1, edge + 149
+        check(addon:ReadAuctionMail() == 0 and report(id).sold == 2
+            and KwikCraftDB.ledger.soldUnits == soldBefore + 2,
+            "one of two identical invoices slipping a second into the earlier bucket is not a new sale")
+        inbox[1].expires, inbox[2].expires = edge + 590, edge + 740
+        check(addon:ReadAuctionMail() == 0 and report(id).sold == 2,
+            "nor is the other slipping into the later bucket")
+        resetBook()
+        post(resale(3, 1001))
         serverNow = serverNow + 34 * DAY
         post(resale(3, 1001))
         inbox = { invoice(3, 10000, 1500, 30) }; addon:ReadAuctionMail()
