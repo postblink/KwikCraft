@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.4
+
+- Relisted items now keep what they cost. Cancelled and expired mail is matched to the listing that just ended, so older listings with the same terms no longer get in the way.
+- Partly sold stacks keep the cost of what comes back, and so do several stacks collected together or left in the mail until later.
+- Listings that no longer exist are cleared out of profit tracking.
+- Sales of transmutes, such as Arcanite Bars, now count when you list them through another addon.
+- Refreshed the bundled price estimates. Data by [Umbral Market](https://umbralmarket.com/forever).
+
 ## 1.2.3
 
 - Finished items in your bags now reduce the suggested batch for every profit craft, not only potions and food. Cooldown and skill-up crafts are left alone.

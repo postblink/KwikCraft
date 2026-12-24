@@ -23,6 +23,9 @@ local function Book()
         for auction, post in pairs(book.posts) do
             if now - post.time > 33 * DAY then book.posts[auction] = nil end
         end
+        for id, lot in pairs(book.returns or {}) do
+            if now - lot.time > 33 * DAY then book.returns[id] = nil end
+        end
         for id, lot in pairs(book.stock) do
             if now - lot.time > 33 * DAY or (lot.waiting and now - lot.time > DAY) then book.stock[id] = nil end
         end
@@ -471,36 +474,68 @@ end
 -- Both pickup orders are valid. Require parcel disappearance AND an exact
 -- increase over the same prior bag snapshot in this complete mailbox visit.
 local pickups = {}
+-- Returned stock keeps its cost in book.returns until it is collected, on this visit or a later one.
+-- Collection needs both sides: the attachments left the inbox and the bags grew by the same count.
 local function CheckPickups(self, book)
-    for id, row in pairs(pickups) do
-        local count = self:GetBagItemCount(id)
-        local before, prior = row.before, row.prior
-        if not self.mailOpen or row.book ~= book or book.stock[id] ~= prior or count < before
-            or (count ~= before and count ~= before + row.qty) then
+    for id, p in pairs(pickups) do
+        local lot = book.returns and book.returns[id]
+        local count, taken = self:GetBagItemCount(id), p.left - p.seen
+        local open = self.mailOpen or (taken > 0 and p.closed and Now() - p.closed <= 5)
+        if not open or not lot or p.book ~= book or book.stock[id] ~= p.prior
+            or count < p.before or count > p.before + p.left then
             pickups[id] = nil
-        elseif row.gone and count == before + row.qty then
-            row.gone, row.book, row.prior, row.before = nil, nil, nil, nil
-            self:TraceTrade("PICKUP", row, row.external, row.trace)
-            row.trace = nil
-            book.stock[id], pickups[id] = Combine(prior, before, row), nil
+        elseif taken > 0 and count == p.before + taken then
+            -- Other mail held the same item. Which units came out is unknown, so share the cost.
+            if p.left > lot.qty then lot = Combine(lot, lot.qty, { qty = p.left - lot.qty }) end
+            local part = Split(lot, taken)
+            part.id, part.market = id, lot.market
+            self:TraceTrade("PICKUP", part, part.external, lot.trace)
+            book.stock[id] = Combine(p.prior, p.before, part)
+            book.returns[id] = lot.qty > 0 and lot or nil
+            p.before, p.prior, p.left = count, book.stock[id], p.seen
+            if lot.qty == 0 then pickups[id] = nil end
         end
     end
+end
+
+local function AddReturn(book, row)
+    book.returns = book.returns or {}
+    local lot = { qty = row.qty, source = row.source, manual = row.manual,
+        cost = row.cost, partial = row.partial, priced = row.priced, estimate = row.estimate,
+        raw = row.raw, recipe = row.recipe, external = row.external, trace = row.trace,
+        market = row.source ~= "craft" and row.market or nil,
+        planSale = row.planSale, planNet = row.planNet, planSell = row.planSell }
+    local held = book.returns[row.id]
+    book.returns[row.id] = Combine(held, held and held.qty or 0, lot)
 end
 
 function addon:CheckProfitReturns(complete, visible)
     local book = Book()
-    if not self.mailOpen or not book or not complete then wipe(pickups); return end
-    for id, row in pairs(pickups) do
-        if not visible[id] then
-            row.gone = true
-        elseif visible[id] ~= row.qty or row.gone then
-            pickups[id] = nil
+    if not self.mailOpen or not book then wipe(pickups); return end
+    -- A pending mail command hides nothing for good. Decide on the next complete read.
+    if not complete then return end
+    for id, lot in pairs(book.returns or {}) do
+        local seen, p, stock = visible[id] or 0, pickups[id], book.stock[id]
+        if p then
+            p.left, p.seen = math.max(p.left, seen), seen
+        elseif not (stock and stock.waiting) then
+            -- Whatever left the inbox unobserved takes its share of the cost with it.
+            if seen < lot.qty then Split(lot, lot.qty - seen) end
+            if lot.qty == 0 then
+                book.returns[id] = nil
+            else
+                pickups[id] = { book = book, prior = stock, left = seen, seen = seen,
+                    before = self:GetBagItemCount(id) }
+            end
         end
     end
     CheckPickups(self, book)
+    book.mailRead = Now()
 end
 
-addon:RegisterEvent("MAIL_CLOSED", function() wipe(pickups) end)
+addon:RegisterEvent("MAIL_CLOSED", function()
+    for _, p in pairs(pickups) do p.closed = Now() end
+end)
 
 addon:RegisterEvent("BAG_UPDATE", function(self)
     local book = Book()
@@ -581,7 +616,7 @@ function addon:ObserveCancellation(auction)
     local book = Book()
     local post = book and book.posts[auction]
     if not post or post.cancelled or post.market ~= self:GetMarketKind() then return end
-    post.cancelled = true
+    post.cancelled, post.cancelledAt = true, Now()
     self:GetMarketData().trackedPosts[auction] = nil
     self:TraceTrade("CANCEL", post, post.external, post.trace)
 end
@@ -596,26 +631,97 @@ end
 
 -- The seller invoice shows bid + returned deposit - consignment as attached money.
 -- Reject stale mail, ambiguous houses, incomplete invoices and deposit conflicts.
+-- A complete owned list says which listings still exist. One that left it is only marked: its mail
+-- may still be on the way, and a listing that shows up again is live after all.
+function addon:ReconcilePosts(auctions)
+    local book = Book()
+    local market, api = self:GetMarketKind(), C_AuctionHouse
+    if not book or not market or #auctions == 0 or not api.HasFullOwnedAuctionResults then return end
+    local ok, full = pcall(api.HasFullOwnedAuctionResults)
+    if not ok or full ~= true then return end
+    local active, now = {}, Now()
+    for _, a in ipairs(auctions) do
+        if a.auctionID and (a.status == nil or a.status == 0) then active[a.auctionID] = true end
+    end
+    for auction, post in pairs(book.posts) do
+        -- Listings saved before 1.2.4 can carry a recipe's name, which no mail will ever use.
+        local label = self:ClientItemName(post.id)
+        if label and label ~= post.name then
+            post.name = label
+            KwikCraftDB.postedNames[label] = post.id
+        end
+        if post.market == market then
+            if active[auction] then post.live, post.gone = now, nil
+            elseif now - post.time > 60 then post.gone = post.gone or now end
+        end
+    end
+end
+
+-- Auction mail follows a sale or return quickly. Once a complete inbox read two hours after a
+-- listing ended had nothing for it, stop offering it as a match for newer mail.
+local function DropDeadPosts(book)
+    for auction, post in pairs(book.posts) do
+        if post.gone and book.mailRead and book.mailRead > post.gone + 2 * 3600 then book.posts[auction] = nil end
+    end
+end
+
+-- A return is mailed the moment a listing ends, so its date tells apart listings with equal terms.
+-- Listings that can't be told apart may still be settled when it makes no difference which is which.
+local function PickReturn(found, data)
+    local at, fits = data.expires - 30 * DAY, {}
+    for _, f in ipairs(found) do
+        local post = f.post
+        if post.time <= at + 60 and (not post.gone or at <= post.gone + 120)
+            and (not post.live or at >= post.live - 60) then tinsert(fits, f) end
+    end
+    if #fits == 0 then fits = found end
+    if #fits > 1 then
+        local near
+        for _, f in ipairs(fits) do
+            if f.post.cancelledAt and math.abs(f.post.cancelledAt - at) <= 5 then near = near == nil and f end
+        end
+        if near then return near end
+    end
+    local first, same = fits[1], true
+    for _, f in ipairs(fits) do
+        for _, field in ipairs({ "qty", "deposit", "market", "cost", "partial", "priced", "manual",
+            "recipe", "planSale" }) do
+            same = same and f.post[field] == first.post[field]
+        end
+        if f.post.time < first.post.time then first = f end
+    end
+    if #fits == 1 or same or (#fits <= (data.peers or 1) and fits[1].exact) then return first end
+end
+
 local function Match(book, kind, id, name, qty, gross, money, data)
     if not data or not Whole(data.count, 1) or data.count ~= qty or not id then return nil, "BAD_INVOICE" end
     local sold = kind == "SOLD"
     if sold and (not Whole(gross, 1) or not Whole(data.cut, 0) or not Whole(data.refund, 0)
         or gross <= data.cut or money ~= gross + data.refund - data.cut) then return nil, "BAD_INVOICE" end
     local key, post
+    local found, base, stack = {}, nil, nil
+    if not sold and data.systemReturn and data.attachment == id then
+        -- The subject keeps the size the stack was listed at, even when part of it sold first.
+        base, stack = name:match("^(.+) %((%d+)%)$")
+        stack = tonumber(stack)
+    end
     for k, candidate in pairs(book.posts) do
-        -- The stack suffix is presentation, not part of the item name. Keep the
-        -- original subject for deduplication and require the actual attachment.
-        local stacked = not sold and data.systemReturn and data.attachment == id and candidate.name
-            and name == candidate.name .. " (" .. qty .. ")"
+        local stacked = stack and base == candidate.name and stack >= qty and not candidate.rest
+            and candidate.amount == candidate.unit * stack
         if (candidate.name == name or stacked) and candidate.qty >= qty and Now() - candidate.time <= 33 * DAY
             -- AUCTION_CANCELED also reaches listings that went on to sell in full, so it never
             -- outranks a seller invoice. A real return removes the lot when its mail is matched.
             and (sold or not candidate.cancelled or kind == "CANCELLED")
             and (not sold or candidate.unit * qty == gross) then
-            if post then return nil, "AMBIGUOUS" end
-            key, post = k, candidate
+            tinsert(found, { key = k, post = candidate, exact = candidate.qty == qty, stacked = stacked })
         end
     end
+    local pick = found[1]
+    if #found > 1 then
+        pick = not sold and type(data.expires) == "number" and PickReturn(found, data)
+        if not pick then return nil, "AMBIGUOUS" end
+    end
+    if pick then key, post = pick.key, pick.post end
     -- Thirty-day auction mail is a rejection bound, not a way to infer time of sale.
     if not post or id ~= post.id then return nil, "NO_POST" end
     if post.time > Now() or Now() - post.time > 33 * DAY or type(data.expires) ~= "number"
@@ -623,23 +729,30 @@ local function Match(book, kind, id, name, qty, gross, money, data)
         or data.expires + 60 < post.time + 30 * DAY then return nil, "STALE" end
     if not Whole(post.deposit, 0) then return nil, "DEPOSIT" end
     if sold then
-        if data.refund > post.deposit or (qty == post.qty and data.refund ~= post.deposit) then
+        if not post.rest and (data.refund > post.deposit or (qty == post.qty and data.refund ~= post.deposit)) then
             return nil, "DEPOSIT"
         end
-    elseif qty ~= post.qty or data.attachment ~= id or not data.systemReturn then
+    elseif (qty ~= post.qty and not pick.stacked) or data.attachment ~= id or not data.systemReturn then
         return nil, "RETURN_CONFLICT"
     end
+    -- The rest of a returned stack sold, and that invoice can be read later.
+    local lost = qty == post.qty and post.deposit or math.floor(post.deposit / post.qty * qty)
     local part = Split(post, qty)
     if post.qty == 0 then book.posts[key] = nil end
     part.id, part.name, part.market, part.kind, part.auction = id, post.name, post.market, kind, key
     part.trace, part.refund = post.trace, sold and data.refund or nil
     if sold then
-        post.deposit = post.deposit - data.refund
+        post.deposit = math.max(0, post.deposit - data.refund)
         part.proceeds, part.cut, part.delay = gross - data.cut, data.cut, Now() - post.time
     else
-        part.lost = post.deposit
+        part.lost, post.deposit, post.rest = lost, post.deposit - lost, true
     end
     return part
+end
+
+function addon:BeginProfitMail()
+    local book = Book()
+    if book then DropDeadPosts(book) end
 end
 
 function addon:TrackProfitMail(kind, id, name, qty, gross, money, data)
@@ -650,17 +763,7 @@ function addon:TrackProfitMail(kind, id, name, qty, gross, money, data)
         row = { kind = "UNKNOWN", observed = kind, id = id, name = name, qty = qty, reason = reason }
     end
     self:TraceTrade(reason or kind, row, row.external, row.trace)
-    if row.lost and self.mailOpen then
-        local prior, before = book.stock[id], self:GetBagItemCount(id)
-        if not prior or (not prior.waiting and prior.qty == before) then
-            pickups[id] = { qty = qty, id = id, trace = row.trace, before = before, prior = prior,
-                source = row.source, manual = row.manual,
-                cost = row.cost, partial = row.partial, priced = row.priced, estimate = row.estimate,
-                raw = row.raw, recipe = row.recipe, external = row.external, book = book,
-                market = row.source ~= "craft" and row.market or nil,
-                planSale = row.planSale, planNet = row.planNet, planSell = row.planSell }
-        end
-    end
+    if row.lost and self.mailOpen then AddReturn(book, row) end
     Record(book, row)
 end
 

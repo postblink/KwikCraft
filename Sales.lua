@@ -210,6 +210,7 @@ function addon:ReadAuctionMail()
         tinsert(patterns, { "CANCELLED", removed })
     end
     local mails, returns = {}, {}
+    self:BeginProfitMail()
     local scan = { complete = complete, visible = {} }
     for i = 1, numItems do
         local kind, name, qty, gross, received, itemID, daysLeft, invoice = ReadMail(i, patterns, scan)
@@ -247,7 +248,15 @@ function addon:ReadAuctionMail()
         end
     end
     -- Apply partial sales before a remaining stack's return, regardless of inbox order.
-    for _, m in ipairs(returns) do self:TrackProfitMail(m[1], m[2], m[3], m[4], 0, 0, m[5]) end
+    local peers = {}
+    for _, m in ipairs(returns) do
+        local key = m[1] .. "|" .. m[3] .. "|" .. m[4]
+        peers[key] = (peers[key] or 0) + 1
+    end
+    for _, m in ipairs(returns) do
+        m[5].peers = peers[m[1] .. "|" .. m[3] .. "|" .. m[4]]
+        self:TrackProfitMail(m[1], m[2], m[3], m[4], 0, 0, m[5])
+    end
     self:CheckProfitReturns(scan.complete, scan.visible)
     return recorded
 end
