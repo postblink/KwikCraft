@@ -71,7 +71,7 @@ def replay(raw):
         elif code == "POST":
             if not money:
                 raise ValueError("missing ask")
-            posts[seq] = [item, house, n, paid, fee, False]
+            posts[seq] = [item, house, n, paid, fee, False, False]
         elif code in {"SOLD", "EXPIRED", "CANCELLED", "CANCEL"}:
             if ref is None or ref < start:
                 labels.append("[post outside recording]")
@@ -80,7 +80,7 @@ def replay(raw):
                 if ref not in posts:
                     raise ValueError("broken listing reference")
                 listing = posts[ref]
-                product, venue, left, basis, deposit, cancelled = listing
+                product, venue, left, basis, deposit, cancelled, rest = listing
                 # The client also reports a cancellation for listings that went on to sell, in part or in full.
                 possible = code in {"CANCELLED", "SOLD"}
                 if item != product or venue != house or n > left or (cancelled and not possible):
@@ -88,10 +88,15 @@ def replay(raw):
                 if code == "CANCEL":
                     listing[5] = True
                 else:
-                    if fee is None or deposit is None or fee > deposit or (n == left and fee != deposit):
+                    if fee is None or deposit is None:
                         raise ValueError("deposit mismatch")
                     if code != "SOLD" and n != left:
-                        raise ValueError("short return")
+                        # Part of the stack sold first and its invoice comes later.
+                        if rest or fee != int(deposit / left * n):
+                            raise ValueError("short return")
+                        listing[6] = True
+                    elif not rest and (fee > deposit or (n == left and fee != deposit)):
+                        raise ValueError("deposit mismatch")
                     if basis is not None:
                         # Mirror the Lua client's integer allocation, including final residue.
                         share = basis if n == left else int(basis / left * n)
@@ -101,7 +106,7 @@ def replay(raw):
                     elif paid is not None:
                         raise ValueError("unpriced stock gained a cost")
                     listing[2] -= n
-                    listing[4] -= fee
+                    listing[4] = max(0, deposit - fee)
                     labels.append(f"[remaining={left-n}]")
             if code == "SOLD":
                 if not money:

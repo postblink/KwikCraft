@@ -8209,6 +8209,127 @@ do
             inbox = { invoice(5, 10000, 2500, 30) }; addon:ReadAuctionMail()
             check(report(id).matched == 5 and report(id).open == 0 and not book().posts[nextID],
                 "a full sale invoice outranks an earlier cancellation event")
+            do -- relisting: which listing came back, and does its cost come along?
+                local owned, full = {}, true
+                local savedList, savedFull = api.GetOwnedAuctions, api.HasFullOwnedAuctionResults
+                api.GetOwnedAuctions = function() return owned end
+                api.HasFullOwnedAuctionResults = function() return full end
+                local function showOwned(...)
+                    owned = {}
+                    for i, auction in ipairs({ ... }) do
+                        owned[i] = { auctionID = auction, itemKey = { itemID = id },
+                            quantity = 1, status = 0, buyoutAmount = 1 }
+                    end
+                    fire("OWNED_AUCTIONS_UPDATED")
+                end
+                local function stack(n, paid, ask)
+                    addon:BeginProfitMail()
+                    book().stock[id] = { qty = n, cost = paid, time = serverNow, source = "resale", market = "faction" }
+                    bags[id] = n; nativePost(n, ask or 10000)
+                    return nextID
+                end
+                local function back(n, size, ago)
+                    local mail = returned(n, true)
+                    mail.subject, mail.expires = mail.subject .. " (" .. (size or n) .. ")", mail.expires - (ago or 0)
+                    return mail
+                end
+                local function read(...) inbox = { ... }; fire("MAIL_INBOX_UPDATE") end
+                local function heldCost() return report(id).held end
+
+                resetBook()
+                stack(20, 111); serverNow = serverNow + 30000
+                stack(20, 222); serverNow = serverNow + 30000
+                local latest = stack(20, 333); serverNow = serverNow + 600
+                showOwned(latest)
+                check(book().posts[latest].live and not book().posts[latest].gone and book().posts[latest - 1].gone,
+                    "a complete owned list marks listings that no longer exist")
+                full = false; serverNow = serverNow + 60; showOwned(1)
+                check(not book().posts[latest].gone, "a partial owned list proves nothing")
+                full = true; showOwned()
+                check(not book().posts[latest].gone, "an empty owned list proves nothing")
+                serverNow = serverNow + 600; showOwned(1)
+                fire("MAIL_SHOW"); read(back(20, 20, 5))
+                read(); bags[id] = 20; fire("BAG_UPDATE", 0); fire("MAIL_CLOSED")
+                check(heldCost() == 333 and report(id).unknown == 0, "a return goes to the listing that just ended")
+                nativePost(20, 9000); inbox = { invoice(20, 9000, 9000, 30) }; addon:ReadAuctionMail()
+                check(report(id).sold == 20 and report(id).cost == 333, "a relisted stack sells with its original cost")
+
+                resetBook()
+                stack(20, 111); local old = nextID; stack(20, 222); serverNow = serverNow + 600
+                showOwned(nextID); fire("MAIL_SHOW"); read(); serverNow = serverNow + 7300; read(); read()
+                check(not book().posts[old] and book().posts[nextID] and report(id).open == 20,
+                    "a listing with no mail long after it ended is retired")
+                showOwned(nextID); fire("MAIL_CLOSED")
+
+                resetBook()
+                stack(80, 8000); serverNow = serverNow + 600
+                fire("MAIL_SHOW"); read(back(5, 80))
+                read(); bags[id] = 5; fire("BAG_UPDATE", 0)
+                check(heldCost() == 500 and report(id).open == 75 and report(id).cancelled == 5,
+                    "the unsold part of a stack returns with its share of the cost")
+                read(invoice(75, 10000, 37500, 30)); fire("MAIL_CLOSED")
+                check(report(id).sold == 75 and report(id).cost == 7500 and report(id).open == 0,
+                    "the invoice for the sold part still matches after the return")
+
+                resetBook()
+                stack(20, 100); stack(20, 300); serverNow = serverNow + 600
+                fire("MAIL_SHOW"); read(back(20), back(20))
+                check(report(id).open == 0, "equal stacks that all came back need no telling apart")
+                read(back(20)); check(heldCost() == 0, "mail leaving the inbox is not yet in the bags")
+                bags[id] = 20; fire("BAG_UPDATE", 0)
+                check(heldCost() == 200, "collecting one of two stacks moves half of their cost")
+                bags[id] = 40; fire("BAG_UPDATE", 0); read(); fire("MAIL_CLOSED")
+                check(heldCost() == 400 and report(id).unpriced == 0, "bags may update before the inbox")
+
+                resetBook()
+                stack(20, 100); stack(20, 300); serverNow = serverNow + 600
+                fire("MAIL_SHOW"); read(back(20)); fire("MAIL_CLOSED")
+                check(report(id).unknown == 20 and report(id).open == 40, "one of two differing stacks is not guessed")
+                resetBook()
+                stack(20, 100); stack(20, 300); fire("AUCTION_CANCELED", nextID)
+                fire("MAIL_SHOW"); read(back(20)); fire("MAIL_CLOSED")
+                check(report(id).unknown == 0 and book().returns[id].cost == 300,
+                    "the cancel moment tells them apart")
+                serverNow = serverNow + 3600
+                fire("MAIL_SHOW"); read(back(20, 20, 3600))
+                read(); bags[id] = 20; fire("BAG_UPDATE", 0); fire("MAIL_CLOSED")
+                check(heldCost() == 300, "a return left in the mail keeps its cost for a later visit")
+
+                resetBook()
+                local ended = stack(20, 100); stack(20, 300); serverNow = serverNow + 600
+                showOwned(ended, nextID); serverNow = serverNow + 100; showOwned(nextID)
+                fire("MAIL_SHOW"); read(back(20, 20, 100)); fire("MAIL_CLOSED")
+                check(book().returns[id].cost == 100 and book().posts[nextID], "a listing still up did not come back")
+
+                resetBook()
+                local clientInfo, label = GetItemInfo, addon.itemNames[id]
+                _G.GetItemInfo = function(item) if item == id then return name end return clientInfo(item) end
+                addon.itemNames[id] = "Transmute: " .. name
+                stack(2, 500)
+                check(book().posts[nextID].name == name and KwikCraftDB.postedNames[name] == id,
+                    "an outside listing is filed under the name its mail will use")
+                book().posts[nextID].name = "Transmute: " .. name; KwikCraftDB.postedNames = {}
+                showOwned(nextID)
+                inbox = { invoice(2, 10000, 1000, 30) }; addon:ReadAuctionMail()
+                check(report(id).sold == 2 and report(id).cost == 500,
+                    "a listing saved under a recipe name is repaired")
+                _G.GetItemInfo, addon.itemNames[id] = clientInfo, label
+
+                resetBook(); stack(20, 100)
+                fire("MAIL_SHOW"); read(back(20)); fire("MAIL_CLOSED")
+                bags[id] = 20; fire("BAG_UPDATE", 0); fire("MAIL_SHOW"); read(); fire("MAIL_CLOSED")
+                check(heldCost() == 0 and not book().returns[id], "stock collected unseen gets no cost")
+                resetBook(); stack(20, 100)
+                fire("MAIL_SHOW"); read(back(20), back(5, 7))
+                read(); bags[id] = 25; fire("BAG_UPDATE", 0); fire("MAIL_CLOSED")
+                check(heldCost() == 100 and report(id).unpriced > 0,
+                    "an unknown stack beside it is not given a full cost")
+                resetBook(); stack(20, 100)
+                fire("MAIL_SHOW"); read(back(20)); read(); fire("MAIL_CLOSED"); bags[id] = 20; fire("BAG_UPDATE", 0)
+                check(heldCost() == 100, "bags may catch up just after the mailbox closes")
+                api.GetOwnedAuctions, api.HasFullOwnedAuctionResults = savedList, savedFull
+                inbox = {}
+            end
             resetBook(); evaluate(); slash("trace on")
             nativeBuy(herb, 2, 1001); nativeBuy(vial, 2, 60)
             cb.CraftRecipe(8801, 2); fire("TRADE_SKILL_CRAFT_BEGIN", 9999); craftBags(2)

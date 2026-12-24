@@ -1404,6 +1404,7 @@ function addon:OnOwnedAuctionsUpdated()
     -- (liveQty); the card points at the dearest undercut listing to cancel, else the cheapest.
     local auctions = C_AuctionHouse.GetOwnedAuctions() or {}
     self:ObserveOwned(auctions)
+    self:ReconcilePosts(auctions)
     self.receiptOwnedVisit = self.auctionVisit
     self.receiptOwnedObserved = {}
     local observedIDs, observed = {}, self.receiptOwnedObserved
@@ -1704,7 +1705,9 @@ do
         end
         row.before = addon:GetBagItemCount(id)
         if row.before < qty then return end
-        row.basis, row.name = addon:ProfitPostSnapshot(id), addon:GetItemName(id)
+        row.basis = addon:ProfitPostSnapshot(id)
+        -- Mail uses the item's own name, which a recipe such as a transmute doesn't share.
+        row.name = addon:ClientItemName(id) or addon:GetItemName(id)
         row.duration, row.unitPrice, row.amount = duration, ask, ask * qty
         local api = C_AuctionHouse
         local calc = stack and api.CalculateCommodityDeposit or (not stack and api.CalculateItemDeposit)

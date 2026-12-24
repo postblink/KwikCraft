@@ -480,8 +480,10 @@ No cost automatically follows a transfer between characters.
 
 Invoices have no auction ID. KwikCraft infers a unique match from this seller's
 posts, item name, units, price, time window and deposit evidence; a manual
-listing with identical terms can still be indistinguishable. Avoid overlapping
-identical listings. Ambiguous mail and unknown costs are excluded, not priced
+listing with identical terms can still be indistinguishable. Cancelled and
+expired mail is also matched by when the listing ended, so relisted stock keeps
+its cost once you collect it. Open your auctions now and then: that is how
+KwikCraft learns which listings are gone. Avoid overlapping identical listings. Ambiguous mail and unknown costs are excluded, not priced
 at zero. Incomplete inboxes, unseen transactions and ambiguous movements
 can lose attribution. Vendor sales are not included. Estimates for uncosted
 crafts keep paid portions and use replacement prices for missing units when
