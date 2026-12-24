@@ -8823,6 +8823,17 @@ do
             "nor is the other slipping into the later bucket")
         resetBook()
         post(resale(3, 1001))
+        inbox = { invoice(1, 10000, 500, 10) }
+        edge = math.floor(inbox[1].expires / 600) * 600 + 1200
+        inbox[1].expires = edge
+        check(addon:ReadAuctionMail() == 1, "the first of two identical invoices counts")
+        table.insert(inbox, 1, invoice(1, 10000, 500, 10))
+        inbox[1].expires = edge + 600
+        check(addon:ReadAuctionMail() == 1, "an identical invoice ten minutes newer, listed first, counts once")
+        check(addon:ReadAuctionMail() == 0 and addon:ReadAuctionMail() == 0 and report(id).sold == 2,
+            "and rereading that inbox does not count the older invoice again")
+        resetBook()
+        post(resale(3, 1001))
         serverNow = serverNow + 34 * DAY
         post(resale(3, 1001))
         inbox = { invoice(3, 10000, 1500, 30) }; addon:ReadAuctionMail()
