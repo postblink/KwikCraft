@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.6
+
+- Refreshed the bundled price estimates. Data by [Umbral Market](https://umbralmarket.com/forever).
+
 ## 1.2.5
 
 - Fixed cancelled and expired mail that holds several stacks, such as 80 Shadow Oil. Only the last stack was read, so returns were undercounted and relisted items could still lose their cost.
