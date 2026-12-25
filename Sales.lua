@@ -94,16 +94,22 @@ local function ReadMail(index, patterns, scan)
     end
     local qty, itemID
     if attached and attached ~= 0 then
-        -- Never infer collection from a partially readable return or an unrelated attachment.
-        if GetInboxItem and attached == 1 then
-            local okItem, _, attachID, _, count = pcall(GetInboxItem, index, 1)
-            if okItem then itemID, qty = tonumber(attachID), tonumber(count) end
+        -- One return can hold many stacks: 80 oils come back as 16 attachments of 5.
+        -- Never infer collection from a partially readable mail.
+        local found, mixed = 0, false
+        for slot = 1, GetInboxItem and (ATTACHMENTS_MAX_RECEIVE or 16) or 0 do
+            if found == attached then break end
+            local okItem, _, attachID, _, count = pcall(GetInboxItem, index, slot)
+            attachID, count = okItem and tonumber(attachID), okItem and tonumber(count)
+            if attachID and count and count > 0 then
+                found = found + 1
+                mixed = mixed or (itemID and itemID ~= attachID)
+                itemID, qty = attachID, (qty or 0) + count
+                scan.visible[attachID] = (scan.visible[attachID] or 0) + count
+            end
         end
-        if itemID and qty and qty > 0 then
-            scan.visible[itemID] = (scan.visible[itemID] or 0) + qty
-        else
-            scan.complete = false
-        end
+        if found ~= attached then scan.complete, qty = false, nil end
+        if mixed then qty = nil end
     end
     if (tonumber(cod) or 0) > 0 then return nil end
     if GetInboxInvoiceInfo then
@@ -125,6 +131,9 @@ local function ReadMail(index, patterns, scan)
         return nil
     end
     if not itemID or not qty or qty <= 0 then return nil end
+    -- The subject counts what came back. It doesn't change while the stacks are taken one by one.
+    local whole = tonumber(strmatch(name, " %((%d+)%)$"))
+    if whole and whole > qty then qty = whole end
     return kind, name, qty or 1, 0, 0, itemID, daysLeft,
         { count = qty, attachment = itemID, systemReturn = reply == false and not returned and money == 0 }
 end

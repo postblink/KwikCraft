@@ -631,6 +631,18 @@ end
 
 -- The seller invoice shows bid + returned deposit - consignment as attached money.
 -- Reject stale mail, ambiguous houses, incomplete invoices and deposit conflicts.
+-- Listings saved before 1.2.4 can carry a recipe's name, which no mail will ever use. Players often
+-- open the mailbox before the auction house, so this runs for both.
+local function RepairNames(self, book)
+    for _, post in pairs(book.posts) do
+        local label = self:ClientItemName(post.id)
+        if label and label ~= post.name then
+            post.name = label
+            KwikCraftDB.postedNames[label] = post.id
+        end
+    end
+end
+
 -- A complete owned list says which listings still exist. One that left it is only marked: its mail
 -- may still be on the way, and a listing that shows up again is live after all.
 function addon:ReconcilePosts(auctions)
@@ -639,17 +651,12 @@ function addon:ReconcilePosts(auctions)
     if not book or not market or #auctions == 0 or not api.HasFullOwnedAuctionResults then return end
     local ok, full = pcall(api.HasFullOwnedAuctionResults)
     if not ok or full ~= true then return end
+    RepairNames(self, book)
     local active, now = {}, Now()
     for _, a in ipairs(auctions) do
         if a.auctionID and (a.status == nil or a.status == 0) then active[a.auctionID] = true end
     end
     for auction, post in pairs(book.posts) do
-        -- Listings saved before 1.2.4 can carry a recipe's name, which no mail will ever use.
-        local label = self:ClientItemName(post.id)
-        if label and label ~= post.name then
-            post.name = label
-            KwikCraftDB.postedNames[label] = post.id
-        end
         if post.market == market then
             if active[auction] then post.live, post.gone = now, nil
             elseif now - post.time > 60 then post.gone = post.gone or now end
@@ -675,6 +682,10 @@ local function PickReturn(found, data)
             and (not post.live or at >= post.live - 60) then tinsert(fits, f) end
     end
     if #fits == 0 then fits = found end
+    -- A listing of exactly this size explains the mail better than a larger one that sold in part.
+    local whole = {}
+    for _, f in ipairs(fits) do if f.exact then tinsert(whole, f) end end
+    if #whole > 0 then fits = whole end
     if #fits > 1 then
         local near
         for _, f in ipairs(fits) do
@@ -701,8 +712,9 @@ local function Stale(post, data)
 end
 
 -- One invoice can pay for units of several listings at one price when none of them holds that
--- many. The oldest listing is filled first, and nothing is settled unless the listings together
--- cover the invoice and every deposit agrees with it. Returns one row per listing.
+-- many. Nothing is settled unless the listings together cover the invoice and every deposit agrees
+-- with it. Which listing keeps unsold units is unknown, so then all must have cost the same per
+-- unit; the oldest is filled first. Returns one row per listing.
 local function MatchAcross(book, id, name, qty, gross, data)
     local found, total = {}, 0
     for k, post in pairs(book.posts) do
@@ -716,6 +728,14 @@ local function MatchAcross(book, id, name, qty, gross, data)
         if a.post.time ~= b.post.time then return a.post.time < b.post.time end
         return a.key < b.key
     end)
+    if total > qty then
+        local a = found[1].post
+        for _, f in ipairs(found) do
+            local b = f.post
+            if (a.cost == nil) ~= (b.cost == nil) or (a.cost or 0) * b.qty ~= (b.cost or 0) * a.qty
+                or a.partial ~= b.partial or a.manual ~= b.manual then return nil, "AMBIGUOUS" end
+        end
+    end
     local parts, left, refund = {}, qty, data.refund
     for _, f in ipairs(found) do
         local post = f.post
@@ -757,21 +777,24 @@ local function Match(book, kind, id, name, qty, gross, money, data)
     if sold and (not Whole(gross, 1) or not Whole(data.cut, 0) or not Whole(data.refund, 0)
         or gross <= data.cut or money ~= gross + data.refund - data.cut) then return nil, "BAD_INVOICE" end
     local key, post
-    local found, base, stack = {}, nil, nil
+    local found, base = {}, nil
     if not sold and data.systemReturn and data.attachment == id then
-        -- The subject keeps the size the stack was listed at, even when part of it sold first.
-        base, stack = name:match("^(.+) %((%d+)%)$")
-        stack = tonumber(stack)
+        -- The stack suffix is presentation, not part of the item name.
+        local label, count = name:match("^(.+) %((%d+)%)$")
+        if tonumber(count) == qty then base = label end
     end
     for k, candidate in pairs(book.posts) do
-        local stacked = stack and base == candidate.name and stack >= qty and not candidate.rest
-            and candidate.amount == candidate.unit * stack
-        if (candidate.name == name or stacked) and candidate.qty >= qty and Now() - candidate.time <= 33 * DAY
+        local exact = candidate.qty == qty
+        -- The rest of a larger listing can have sold with its invoice still to come. That needs
+        -- proof that the listing ended, and only one part of it can come back.
+        local rest = not sold and not exact and (candidate.gone or candidate.cancelled) and not candidate.rest
+        if (candidate.name == name or base and candidate.name == base) and candidate.qty >= qty
+            and Now() - candidate.time <= 33 * DAY
             -- AUCTION_CANCELED also reaches listings that went on to sell in full, so it never
             -- outranks a seller invoice. A real return removes the lot when its mail is matched.
             and (sold or not candidate.cancelled or kind == "CANCELLED")
             and (not sold or candidate.unit * qty == gross) then
-            tinsert(found, { key = k, post = candidate, exact = candidate.qty == qty, stacked = stacked })
+            tinsert(found, { key = k, post = candidate, exact = exact, rest = rest })
         end
     end
     if sold and #found == 0 then return MatchAcross(book, id, name, qty, gross, data) end
@@ -788,7 +811,7 @@ local function Match(book, kind, id, name, qty, gross, money, data)
         if not post.rest and (data.refund > post.deposit or (qty == post.qty and data.refund ~= post.deposit)) then
             return nil, "DEPOSIT"
         end
-    elseif (qty ~= post.qty and not pick.stacked) or data.attachment ~= id or not data.systemReturn then
+    elseif (qty ~= post.qty and not pick.rest) or data.attachment ~= id or not data.systemReturn then
         return nil, "RETURN_CONFLICT"
     end
     -- The rest of a returned stack sold, and that invoice can be read later.
@@ -808,7 +831,9 @@ end
 
 function addon:BeginProfitMail()
     local book = Book()
-    if book then DropDeadPosts(book) end
+    if not book then return end
+    RepairNames(self, book)
+    DropDeadPosts(book)
 end
 
 function addon:TrackProfitMail(kind, id, name, qty, gross, money, data)

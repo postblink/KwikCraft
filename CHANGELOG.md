@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.5
+
+- Fixed cancelled and expired mail that holds several stacks, such as 80 Shadow Oil. Only the last stack was read, so returns were undercounted and relisted items could still lose their cost.
+- Fixed identical auction mails sometimes being counted twice.
+- One sale mail that covers several of your listings now counts toward profit.
+- Transmute listings saved by older versions are now recognized when you open the mailbox before the auction house.
+- Refreshed the bundled price estimates. Data by [Umbral Market](https://umbralmarket.com/forever).
+
 ## 1.2.4
 
 - Relisted items now keep what they cost. Cancelled and expired mail is matched to the listing that just ended, so older listings with the same terms no longer get in the way.

@@ -7511,15 +7511,18 @@ do
         _G.GetInboxHeaderInfo = function(i)
             local m = inbox[i]
             return nil, nil, "Auction House", m.subject, m.money, m.cod or 0, (m.expires - serverNow) / DAY,
-                m.returned and 1 or 0, false, false, false, m.reply or false
+                m.returned and (m.attached or 1) or 0, false, false, false, m.reply or false
         end
         _G.GetInboxInvoiceInfo = function(i)
             local m = inbox[i]
             if m.returned then return end
             return m.kind or "seller", name, "Buyer", m.gross, m.gross, m.refund, m.cut, 0, 0, 0, m.qty
         end
-        _G.GetInboxItem = function(i)
-            if inbox[i].returned then return name, id, nil, inbox[i].qty end
+        _G.GetInboxItem = function(i, slot)
+            local m = inbox[i]
+            if not m.returned then return end
+            if not m.stacks then return name, id, nil, m.qty end
+            if m.stacks[slot] then return name, id, nil, m.stacks[slot] end
         end
         local function invoice(qty, unit, cut, refund)
             return { subject = "Auction successful: " .. name, qty = qty, gross = qty * unit, cut = cut,
@@ -8263,7 +8266,52 @@ do
 
                 resetBook()
                 stack(80, 8000); serverNow = serverNow + 600
-                fire("MAIL_SHOW"); read(back(5, 80))
+                local parcel = back(80)
+                parcel.stacks, parcel.attached = {}, 16
+                for i = 1, 16 do parcel.stacks[i] = 5 end
+                fire("MAIL_SHOW"); read(parcel)
+                check(report(id).cancelled == 80 and report(id).open == 0 and KwikCraftDB.sales[id].cancelled == 80,
+                    "a return split over many attachments counts once, in full")
+                for i = 16, 1, -1 do
+                    parcel.stacks[i], parcel.attached = nil, i - 1
+                    if i % 2 == 0 then bags[id] = (bags[id] or 0) + 5; fire("BAG_UPDATE", 0) end
+                    if i == 1 then read() else read(parcel) end
+                    if i % 2 == 1 then bags[id] = (bags[id] or 0) + 5; fire("BAG_UPDATE", 0) end
+                end
+                fire("MAIL_CLOSED")
+                check(bags[id] == 80 and heldCost() == 8000 and report(id).unpriced == 0
+                    and report(id).cancelled == 80 and KwikCraftDB.sales[id].cancelled == 80,
+                    "taking the stacks one by one keeps the whole cost and adds no returns")
+
+                resetBook()
+                stack(80, 8000)
+                parcel = back(80); parcel.stacks, parcel.attached = { [16] = 5 }, 1
+                fire("MAIL_SHOW"); read(parcel); read(); bags[id] = 80; fire("BAG_UPDATE", 0); fire("MAIL_CLOSED")
+                check(heldCost() == 0 and report(id).cancelled == 80 and report(id).open == 0,
+                    "stacks taken before the first read get no guessed cost")
+                resetBook()
+                stack(80, 8000)
+                parcel = back(80); parcel.stacks, parcel.attached = { 5, 5 }, 16
+                fire("MAIL_SHOW"); read(parcel); fire("MAIL_CLOSED")
+                check(report(id).open == 80, "a mail whose attachments are still loading is not a return yet")
+
+                resetBook()
+                stack(80, 8000); read(back(5))
+                check(report(id).open == 80 and report(id).unknown == 5,
+                    "a smaller return needs proof its listing ended")
+                resetBook()
+                stack(80, 8000); stack(5, 100); serverNow = serverNow + 600; showOwned(1)
+                fire("MAIL_SHOW"); read(back(5)); fire("MAIL_CLOSED")
+                check(report(id).open == 80 and book().returns[id].cost == 100,
+                    "a listing of exactly that size is matched before part of a larger one")
+                resetBook()
+                stack(4, 400); inbox = { invoice(2, 10000, 1000, 15) }; addon:ReadAuctionMail()
+                fire("MAIL_SHOW"); read(back(2)); fire("MAIL_CLOSED")
+                check(report(id).open == 0 and report(id).cancelled == 2 and book().returns[id].cost == 200,
+                    "what is left of a partly sold listing comes back under its own count")
+                resetBook()
+                stack(80, 8000); serverNow = serverNow + 600; showOwned(1)
+                fire("MAIL_SHOW"); read(back(5))
                 read(); bags[id] = 5; fire("BAG_UPDATE", 0)
                 check(heldCost() == 500 and report(id).open == 75 and report(id).cancelled == 5,
                     "the unsold part of a stack returns with its share of the cost")
@@ -8313,6 +8361,11 @@ do
                 inbox = { invoice(2, 10000, 1000, 30) }; addon:ReadAuctionMail()
                 check(report(id).sold == 2 and report(id).cost == 500,
                     "a listing saved under a recipe name is repaired")
+                stack(3, 600)
+                book().posts[nextID].name = "Transmute: " .. name; KwikCraftDB.postedNames = {}
+                inbox = { invoice(3, 10000, 1500, 30) }; addon:ReadAuctionMail()
+                check(report(id).sold == 5 and report(id).cost == 1100 and report(id).unknown == 0,
+                    "and so it is when the mailbox is opened before the auction house")
                 _G.GetItemInfo, addon.itemNames[id] = clientInfo, label
 
                 resetBook(); stack(20, 100)
@@ -8320,7 +8373,7 @@ do
                 bags[id] = 20; fire("BAG_UPDATE", 0); fire("MAIL_SHOW"); read(); fire("MAIL_CLOSED")
                 check(heldCost() == 0 and not book().returns[id], "stock collected unseen gets no cost")
                 resetBook(); stack(20, 100)
-                fire("MAIL_SHOW"); read(back(20), back(5, 7))
+                fire("MAIL_SHOW"); read(back(20), back(5))
                 read(); bags[id] = 25; fire("BAG_UPDATE", 0); fire("MAIL_CLOSED")
                 check(heldCost() == 100 and report(id).unpriced > 0,
                     "an unknown stack beside it is not given a full cost")
@@ -8865,21 +8918,36 @@ do
             check(KwikCraftDB.ledger.soldUnits == 5 and KwikCraftDB.ledger.grossSales == 50000,
                 "the sales ledger counts the spanning invoice once")
             pair()
+            inbox = { invoice(4, 10000, 2000, 40) }; addon:ReadAuctionMail()
+            r = report(id)
+            check(not r.net and r.open == 5 and r.reasons.AMBIGUOUS == 4 and r.listed == 1801,
+                "unsold units are not guessed when the listings cost different amounts")
+            -- Seen in a live save: 4 and 20 listed at one price, one of them without a known cost.
+            resetBook()
+            post(resale(20, 120000), 9895); post(resale(4, 100), 9895)
+            local four = posts()[2].post
+            four.cost, four.cancelled = nil, true
+            inbox = { invoice(24, 9895, 11874, 60) }; addon:ReadAuctionMail()
+            r = report(id)
+            check(r.matched == 24 and r.open == 0 and r.sold == 20 and r.cost == 120000,
+                "listings with and without a known cost settle together when all of it sold")
+            resetBook()
+            post(resale(3, 1200)); serverNow = serverNow + 60; post(resale(2, 800))
             post(resale(3, 900), 9000)
             inbox = { invoice(4, 10000, 2000, 40) }; addon:ReadAuctionMail()
             r = report(id)
             local rest = posts()
-            check(r.sold == 4 and r.open == 4 and r.proceeds == 38000 and r.cut == 2000 and r.cost == 1401
+            check(r.sold == 4 and r.open == 4 and r.proceeds == 38000 and r.cut == 2000 and r.cost == 1600
                 and #rest == 2 and rest[1].post.qty == 1 and rest[1].post.deposit == 20 and rest[1].post.cost == 400
                 and rest[2].post.qty == 3 and rest[2].post.deposit == 30,
                 "a spanning invoice leaves the rest of the last listing it reached, and other listings, open")
             tinsert(inbox, invoice(1, 10000, 500, 20))
             check(addon:ReadAuctionMail() == 1 and report(id).sold == 5 and report(id).open == 3
-                and report(id).cost == 1801 and report(id).proceeds == 47500 and not next(report(id).reasons),
+                and report(id).cost == 2000 and report(id).proceeds == 47500 and not next(report(id).reasons),
                 "a later single-listing invoice still matches the listing a spanning invoice left behind")
             tinsert(inbox, invoice(3, 9000, 1350, 30))
             check(addon:ReadAuctionMail() == 1 and report(id).sold == 8 and report(id).open == 0
-                and report(id).net == 73150 - 2701, "and so does the listing it never touched")
+                and report(id).net == 73150 - 2900, "and so does the listing it never touched")
             pair()
             inbox = { invoice(6, 10000, 3000, 60) }; addon:ReadAuctionMail()
             r = report(id)
