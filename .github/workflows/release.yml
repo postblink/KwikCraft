@@ -1,0 +1,141 @@
+name: Release
+
+# Pushing a tag such as v1.2.6 tests and builds it, then publishes the same zip on GitHub and the
+# stores. A manual run builds and checks the store tokens, and publishes nothing.
+#
+# If a store job fails, check that store's file list first, then use "Re-run failed jobs".
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install Lua 5.1 and luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends lua5.1 lua-check
+      - name: Lint and test
+        run: |
+          luacheck --no-color .
+          lua5.1 tests/test_kwikcraft.lua
+          python3 -B tests/test_replay.py
+          python3 -B tests/test_release.py
+      - name: Build
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            python3 -B tools/release.py prepare dist --tag "$TAG"
+          else
+            python3 -B tools/release.py prepare dist
+          fi
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+
+  # Nothing goes out until every store that is set up has answered.
+  check:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: python3 -B tools/release.py check curseforge dist
+      - name: Wago
+        if: vars.WAGO_PROJECT_ID != ''
+        env:
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+          WAGO_PROJECT_ID: ${{ vars.WAGO_PROJECT_ID }}
+        run: python3 -B tools/release.py check wago dist
+
+  github:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          version=$(cat dist/version)
+          # shellcheck disable=SC2016
+          {
+            cat dist/notes.md
+            echo
+            echo '**Install:** unzip into `World of Warcraft/_forever_/Interface/AddOns/`. This is a beta, for English clients.'
+          } > notes.md
+          gh release create "$TAG" "dist/KwikCraft-$version.zip" dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --prerelease --title "KwikCraft $version (beta)" --notes-file notes.md
+
+  curseforge:
+    needs: github
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Upload to CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: python3 -B tools/release.py upload curseforge dist
+
+  wago:
+    needs: github
+    if: vars.WAGO_PROJECT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Upload to Wago
+        env:
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+          WAGO_PROJECT_ID: ${{ vars.WAGO_PROJECT_ID }}
+        run: python3 -B tools/release.py upload wago dist
